@@ -1,16 +1,23 @@
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
+const pool = require("./db/pool");
 
 const app = express();
 
-app.use(helmet());          // adds security headers to every response
-app.use(cors());            // lets our frontend (another address) call this API
-app.use(express.json());    // lets the server read JSON sent to it
+app.use(helmet());          // security headers
+app.use(cors());            // lets our frontend call this API
+app.use(express.json());    // lets the server read JSON
 
-// Health check: answers "I'm alive"
-app.get("/health", (req, res) => {
-  res.json({ status: "ok", time: new Date().toISOString() });
+// Health check: is the server alive AND can it reach the database?
+app.get("/health", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT now() AS db_time");
+    res.json({ status: "ok", db: "connected", dbTime: result.rows[0].db_time });
+  } catch (err) {
+    console.error("Database check failed:", err.message);
+    res.status(503).json({ status: "error", db: "unreachable" });
+  }
 });
 
-module.exports = app;
+module.exports = app;   // must be the LAST line
