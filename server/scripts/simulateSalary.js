@@ -1,15 +1,15 @@
-// DEVELOPER TOOL: pretend a salary arrived, then split it.
-// It is clearly labelled provider "simulation", source "admin_test".
+// DEVELOPER TOOL: pretend a salary arrived, then (optionally) split it.
+// Clearly labelled provider "simulation", source "admin_test".
 // The real path (Monnify webhook) uses the SAME two functions.
-// Usage: node scripts/simulateSalary.js <email> <amountInNaira> [reference]
+// Usage: node scripts/simulateSalary.js <email> <amountInNaira> [reference] [record-only]
 require("dotenv").config();
 const pool = require("../src/db/pool");
 const { recordSalary, executeSplit } = require("../src/services/splitService");
 
 async function main() {
-  const [email, amountNaira, reference] = process.argv.slice(2);
+  const [email, amountNaira, reference, mode] = process.argv.slice(2);
   if (!email || !amountNaira) {
-    console.log("Usage: node scripts/simulateSalary.js <email> <amountInNaira> [reference]");
+    console.log("Usage: node scripts/simulateSalary.js <email> <amountInNaira> [reference] [record-only]");
     return;
   }
 
@@ -25,6 +25,11 @@ async function main() {
   console.log(salary.duplicate
     ? `Salary "${providerReference}" was ALREADY recorded. It will not be recorded twice.`
     : `Salary "${providerReference}" recorded.`);
+
+  if (mode === "record-only") {
+    console.log("Recorded only (not split). Use Run Now to split it.");
+    return;
+  }
 
   const split = await executeSplit(salary.salaryPaymentId, "admin");
   console.log(JSON.stringify(split, null, 2));
