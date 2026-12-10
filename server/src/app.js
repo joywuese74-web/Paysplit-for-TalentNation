@@ -5,6 +5,7 @@ const pool = require("./db/pool");
 const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
 const walletRoutes = require("./routes/wallets");
+const beneficiaryRoutes = require("./routes/beneficiaries");
 
 const app = express();
 
@@ -23,17 +24,17 @@ app.get("/health", async (req, res) => {
   }
 });
 
-app.use("/api/auth", authRoutes);        // sign-up and login (public)
-app.use("/api/me", meRoutes);            // "who am I?" (protected)
-app.use("/api/wallets", walletRoutes);   // wallets (protected)
+app.use("/api/auth", authRoutes);                   // sign-up and login (public)
+app.use("/api/me", meRoutes);                       // "who am I?" (protected)
+app.use("/api/wallets", walletRoutes);              // wallets (protected)
+app.use("/api/beneficiaries", beneficiaryRoutes);   // beneficiaries (protected)
 
 // Unknown address
 app.use((req, res) => {
   res.status(404).json({ errors: ["Not found."] });
 });
 
-// Safety net: any unexpected error is logged for us, but the user only sees
-// a generic message (never internal details: that would be a security leak)
+// Safety net: log unexpected errors for us; show the user only a generic message
 app.use((err, req, res, next) => {
   console.error("Unexpected error:", err);
   res.status(500).json({ errors: ["Something went wrong. Please try again."] });
