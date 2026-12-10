@@ -1,0 +1,10 @@
+// Coloured status label. The word is always shown, so colour is never the only signal (accessibility).
+const LABELS = {
+  success: "Success", successful: "Successful", pending: "Pending", failed: "Failed",
+  retrying: "Retrying", skipped: "Skipped", partially_completed: "Partially completed",
+  active: "Active", paused: "Paused", draft: "Draft",
+};
+
+export default function StatusPill({ status }) {
+  return <span className={`pill pill-${status}`}>{LABELS[status] || status}</span>;
+}
