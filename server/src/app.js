@@ -2,6 +2,7 @@ const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
 const pool = require("./db/pool");
+const authRoutes = require("./routes/auth");
 
 const app = express();
 
@@ -19,5 +20,8 @@ app.get("/health", async (req, res) => {
     res.status(503).json({ status: "error", db: "unreachable" });
   }
 });
+
+// Sign-up and login
+app.use("/api/auth", authRoutes);
 
 module.exports = app;   // must be the LAST line
