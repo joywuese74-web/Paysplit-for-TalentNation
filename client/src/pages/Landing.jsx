@@ -9,13 +9,29 @@ import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
 
+function PhoneIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="6" y="2" width="12" height="20" rx="3" />
+      <path d="M10.5 18.5h3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const mode = params.get("auth");   // signup | verify | login | welcome | null
   const [pendingEmail, setPendingEmail] = useState(() => sessionStorage.getItem(PENDING_KEY) || "");
-  const [imageOk, setImageOk] = useState(true);
 
   const open = (m) => setParams(m ? { auth: m } : {});
   const close = () => open(null);
@@ -26,47 +42,41 @@ export default function Landing() {
 
   return (
     <div className="landing">
-      <header className="nav">
-        <a href="/" className="brand"><Logo /> <span>Paysplit</span></a>
-        <nav aria-label="Main" className="nav-links">
-          <a href="#about">About PaySplit</a>
-          <a href="#about">Blog</a>
-          <a href="#contact">Contact</a>
-        </nav>
-        <div className="nav-actions">
-          {user ? (
-            <button className="btn-primary" onClick={() => navigate("/dashboard")}>Go to Dashboard →</button>
-          ) : (
-            <>
-              <button className="nav-login" onClick={() => open("login")}>Login →</button>
-              <button className="btn-primary" onClick={() => open("signup")}>Get Started →</button>
-            </>
-          )}
-        </div>
-      </header>
-
-      <main>
-        <section className="hero">
-          <div className="hero-text">
-            <h1>We automate salary partitions that ignite financial clarity.</h1>
-            <div className="store-badges" aria-label="Mobile apps coming soon">
-              <span className="store-badge"><small>Coming soon on the</small>App Store</span>
-              <span className="store-badge"><small>Coming soon on</small>Google Play</span>
-            </div>
-          </div>
-          <div className="hero-visual">
-            {imageOk ? (
-              <img src="/hero-laptop.png" alt="The PaySplit dashboard shown on a laptop" onError={() => setImageOk(false)} />
+      {/* The first screen: nav + headline over the laptop scene (matches the Figma) */}
+      <div className="landing-top">
+        <header className="nav">
+          <a href="/" className="brand"><Logo /> <span>Paysplit</span></a>
+          <nav aria-label="Main" className="nav-links">
+            <a href="#about">About PaySplit</a>
+            <a href="#about">Blog</a>
+            <a href="#contact">Contact</a>
+          </nav>
+          <div className="nav-actions">
+            {user ? (
+              <button className="btn-primary" onClick={() => navigate("/dashboard")}>Go to Dashboard <Arrow /></button>
             ) : (
-              <div className="hero-mock" aria-hidden="true">
-                <div className="mock-bar" />
-                <div className="mock-cards"><span /><span /><span /><span /></div>
-                <div className="mock-chart" />
-              </div>
+              <>
+                <button className="nav-login" onClick={() => open("login")}>Login <Arrow /></button>
+                <button className="btn-primary" onClick={() => open("signup")}>Get Started <Arrow /></button>
+              </>
             )}
           </div>
-        </section>
+        </header>
 
+        <section className="hero">
+          <h1>
+            <span>We automate</span> <span>salary partitions</span> <span>that ignite</span> <span>financial clarity.</span>
+          </h1>
+          {/* The mobile apps don't exist yet, so these are labels, not links */}
+          <div className="store-badges" aria-label="Mobile apps coming soon">
+            <span className="store-badge"><PhoneIcon /><span><small>Coming soon on the</small>App Store</span></span>
+            <span className="store-badge"><PhoneIcon /><span><small>Coming soon on</small>Google Play</span></span>
+          </div>
+          <p className="sr-only">Illustration: the PaySplit dashboard open on a laptop.</p>
+        </section>
+      </div>
+
+      <main>
         <section id="about" className="about">
           <h2>How PaySplit works</h2>
           <ol className="how-steps">

@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
 /* PaySplit design tokens, from the Figma */
 :root {
   --blue: #0b9cf5;          /* buttons, links */
@@ -41,41 +43,40 @@ button, input, select { font: inherit; }
 .link { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; text-decoration: underline; }
 .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 
-/* ---------- Landing ---------- */
-.landing {
-  min-height: 100vh; color: #fff;
-  background: radial-gradient(ellipse at 80% 90%, #0b3d66 0%, transparent 55%), var(--hero);
-}
-.nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 6vw; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 600; font-size: 18px; }
-.nav-links { display: flex; gap: 36px; }
-.nav-links a { color: #e2e8f0; text-decoration: none; }
+/* ---------- Landing (matches the Figma hero) ---------- */
+.landing { min-height: 100vh; color: #fff; background: #07090d; }
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 4vw; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 500; font-size: 18px; }
+.nav-links { display: flex; gap: 40px; }
+.nav-links a { color: #f1f5f9; text-decoration: none; font-size: 17px; }
 .nav-links a:hover { color: #fff; }
-.nav-actions { display: flex; align-items: center; gap: 20px; }
-.nav-login { background: none; border: 0; color: #fff; cursor: pointer; font-weight: 500; }
+.nav-actions { display: flex; align-items: center; gap: 32px; }
+.nav-login { background: none; border: 0; color: #fff; cursor: pointer; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.nav .btn-primary { padding: 18px 18px; border-radius: 6px; font-weight: 500; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 
-.hero { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 40px; padding: 60px 6vw 80px; }
-.hero h1 { font-size: clamp(36px, 5vw, 64px); line-height: 1.05; font-weight: 500; margin: 0 0 32px; }
+/* First screen: the Figma laptop scene is the background; text sits on the left */
+.landing-top {
+  min-height: 100vh; display: flex; flex-direction: column;
+  background: #0c0b0b url("/hero-scene.jpg") right bottom / cover no-repeat;
+}
+.hero { flex: 1; padding: 17vh 4vw 8vh; }
+.hero h1 {
+  font-size: clamp(40px, 4.7vw, 92px); line-height: 0.95; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 32px;
+}
+.hero h1 span { display: block; }
 .store-badges { display: flex; gap: 12px; flex-wrap: wrap; }
 .store-badge {
-  display: flex; flex-direction: column; background: #111827; border: 1px solid #1f2937;
-  border-radius: 10px; padding: 8px 16px; font-weight: 600;
+  display: flex; align-items: center; gap: 12px; background: #111; border-radius: 14px;
+  padding: 12px 20px; font-weight: 500; font-size: 18px; line-height: 1.15;
 }
-.store-badge small { font-weight: 400; font-size: 11px; color: #9ca3af; }
-.hero-visual img { width: 100%; height: auto; display: block; }
+.store-badge svg { flex: none; }
+.store-badge small { display: block; font-weight: 400; font-size: 12px; color: #d4d4d4; }
 
-/* Stand-in for the laptop image until hero-laptop.png is added to client/public */
-.hero-mock { background: #f8fafc; border-radius: 14px; padding: 18px; box-shadow: 0 30px 80px rgba(11, 156, 245, 0.25); transform: perspective(1200px) rotateY(-8deg) rotateX(4deg); }
-.mock-bar { height: 14px; width: 40%; background: #e2e8f0; border-radius: 6px; margin-bottom: 16px; }
-.mock-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
-.mock-cards span { height: 60px; background: #e0f2fe; border-radius: 8px; }
-.mock-chart { height: 160px; background: linear-gradient(180deg, #e0f2fe, #f8fafc); border-radius: 8px; }
-
-.about { padding: 40px 6vw 60px; max-width: 900px; }
+.about { padding: 60px 4vw; max-width: 900px; }
 .about h2 { font-weight: 500; }
 .how-steps { display: grid; gap: 14px; color: #cbd5e1; line-height: 1.6; }
 .how-steps strong { color: #fff; }
-.landing-footer { padding: 24px 6vw; color: #94a3b8; font-size: 13px; border-top: 1px solid #111827; }
+.landing-footer { padding: 24px 4vw; color: #94a3b8; font-size: 13px; border-top: 1px solid #111827; }
 
 /* ---------- Modal ---------- */
 .modal-backdrop {
@@ -129,7 +130,9 @@ button, input, select { font: inherit; }
 /* ---------- Phones and small screens ---------- */
 @media (max-width: 820px) {
   .nav-links { display: none; }
-  .hero { grid-template-columns: 1fr; padding-top: 30px; }
+  .nav-actions { gap: 14px; }
+  .landing-top { background-size: 170% auto; background-position: 75% bottom; }
+  .hero { padding: 8vh 4vw 60vw; }
   .field-row, .steps, .modal-actions { grid-template-columns: 1fr; }
 }
 

@@ -1,10 +1,25 @@
-// PaySplit mark: a blue circle with a diagonal "split"
-export default function Logo({ size = 28 }) {
+import { useId } from "react";
+
+// PaySplit mark (from the Figma): a solid circle "split" by a thin diagonal gap,
+// with the split line poking out of the circle at both ends.
+export default function Logo({ size = 28, color = "#0b9cf5" }) {
+  const id = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="15" fill="#0b9cf5" />
-      <path d="M9 23 L23 9" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <path d="M14 25 L25 14" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <defs>
+        {/* cuts a thin diagonal gap through the circle */}
+        <mask id={`${id}-gap`}>
+          <rect width="32" height="32" fill="#fff" />
+          <line x1="4" y1="28" x2="28" y2="4" stroke="#000" strokeWidth="2.4" />
+        </mask>
+        {/* shows the line only OUTSIDE the circle */}
+        <mask id={`${id}-outside`}>
+          <rect width="32" height="32" fill="#fff" />
+          <circle cx="16" cy="16" r="12" fill="#000" />
+        </mask>
+      </defs>
+      <circle cx="16" cy="16" r="12" fill={color} mask={`url(#${id}-gap)`} />
+      <line x1="4" y1="28" x2="28" y2="4" stroke={color} strokeWidth="1.6" strokeLinecap="round" mask={`url(#${id}-outside)`} />
     </svg>
   );
 }
