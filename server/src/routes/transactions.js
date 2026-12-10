@@ -1,0 +1,91 @@
+const express = require("express");
+const { z } = require("zod");
+const pool = require("../db/pool");
+const { requireAuth } = require("../middleware/auth");
+
+const router = express.Router();
+router.use(requireAuth);
+
+const TYPES = ["salary_in", "wallet_allocation", "beneficiary_transfer", "wallet_to_salary", "reversal"];
+
+const querySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  type: z.enum(TYPES).optional(),
+  status: z.enum(["success", "pending", "failed", "retrying"]).optional(),
+  walletId: z.string().uuid().optional(),
+  from: z.string().date().optional(),   // YYYY-MM-DD
+  to: z.string().date().optional(),
+  search: z.string().trim().max(60).optional(),
+});
+
+// A friendly name for each side of a movement
+function label(type, walletName) {
+  if (type === "salary") return "Salary account";
+  if (type === "wallet") return walletName;
+  if (type === "external_in") return "Incoming salary";
+  if (type === "external_out") return "Beneficiary bank account";
+  return type;
+}
+
+// GET /api/transactions: every movement that touches one of MY ledger accounts
+router.get("/", async (req, res) => {
+  const parsed = querySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ errors: parsed.error.issues.map((i) => i.message) });
+  const q = parsed.data;
+
+  // Build the WHERE clause piece by piece, always with $placeholders (never pasted text)
+  const params = [req.user.id];
+  const where = ["(fa.user_id = $1 OR ta.user_id = $1)"];
+  const add = (sql, value) => { params.push(value); where.push(sql.replace("?", `$${params.length}`)); };
+
+  if (q.type) add("e.type = ?", q.type);
+  if (q.status) add("COALESCE(t.status, 'success') = ?", q.status);
+  if (q.walletId) add("(fa.wallet_id = ? OR ta.wallet_id = ?)".replace("?", "?"), q.walletId);
+  if (q.from) add("e.created_at >= (?::date AT TIME ZONE 'Africa/Lagos')", q.from);
+  if (q.to) add("e.created_at < ((?::date + 1) AT TIME ZONE 'Africa/Lagos')", q.to);
+  if (q.search) add("(e.description ILIKE ? OR e.reference ILIKE ?)", `%${q.search}%`);
+
+  // Each of our entries has exactly 2 lines: one negative ("from") and one positive ("to")
+  const FROM = `
+    FROM ledger_entries e
+    JOIN ledger_lines lf ON lf.entry_id = e.id AND lf.amount_kobo < 0
+    JOIN ledger_lines lt ON lt.entry_id = e.id AND lt.amount_kobo > 0
+    JOIN ledger_accounts fa ON fa.id = lf.account_id
+    JOIN ledger_accounts ta ON ta.id = lt.account_id
+    LEFT JOIN wallets fw ON fw.id = fa.wallet_id
+    LEFT JOIN wallets tw ON tw.id = ta.wallet_id
+    -- a beneficiary payout's real status lives on its transfer (payout:X:Y <-> transfer:X:Y)
+    LEFT JOIN transfers t ON t.idempotency_key = replace(e.reference, 'payout:', 'transfer:')
+    WHERE ${where.join(" AND ")}`;
+
+  const total = await pool.query(`SELECT COUNT(*) ${FROM}`, params);
+  const rows = await pool.query(
+    `SELECT e.id, e.reference, e.type, e.description, e.created_at, lt.amount_kobo,
+            fa.type AS from_type, fw.name AS from_wallet, ta.type AS to_type, tw.name AS to_wallet,
+            COALESCE(t.status, 'success') AS status
+     ${FROM}
+     ORDER BY e.created_at DESC
+     LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, q.limit, (q.page - 1) * q.limit]
+  );
+
+  res.json({
+    page: q.page,
+    limit: q.limit,
+    total: Number(total.rows[0].count),
+    items: rows.rows.map((r) => ({
+      id: r.id,
+      reference: r.reference,
+      type: r.type,
+      description: r.description,
+      amountKobo: Number(r.amount_kobo),
+      from: label(r.from_type, r.from_wallet),
+      to: label(r.to_type, r.to_wallet),
+      status: r.status,
+      createdAt: r.created_at,
+    })),
+  });
+});
+
+module.exports = router;

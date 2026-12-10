@@ -8,6 +8,8 @@ const walletRoutes = require("./routes/wallets");
 const beneficiaryRoutes = require("./routes/beneficiaries");
 const ruleRoutes = require("./routes/rules");
 const splitRoutes = require("./routes/splits");
+const transactionRoutes = require("./routes/transactions");
+const dashboardRoutes = require("./routes/dashboard");
 
 const app = express();
 
@@ -26,12 +28,14 @@ app.get("/health", async (req, res) => {
   }
 });
 
-app.use("/api/auth", authRoutes);                   // sign-up and login (public)
-app.use("/api/me", meRoutes);                       // "who am I?" (protected)
-app.use("/api/wallets", walletRoutes);              // wallets (protected)
-app.use("/api/beneficiaries", beneficiaryRoutes);   // beneficiaries (protected)
-app.use("/api/rules", ruleRoutes);                  // split rules (protected)
-app.use("/api/splits", splitRoutes);                // split history + Run Now (protected)
+app.use("/api/auth", authRoutes);                    // sign-up and login (public)
+app.use("/api/me", meRoutes);                        // profile (protected)
+app.use("/api/wallets", walletRoutes);               // wallets (protected)
+app.use("/api/beneficiaries", beneficiaryRoutes);    // beneficiaries (protected)
+app.use("/api/rules", ruleRoutes);                   // split rules (protected)
+app.use("/api/splits", splitRoutes);                 // split history + Run Now (protected)
+app.use("/api/transactions", transactionRoutes);     // transaction history (protected)
+app.use("/api/dashboard", dashboardRoutes);          // dashboard summary (protected)
 
 // Unknown address
 app.use((req, res) => {
