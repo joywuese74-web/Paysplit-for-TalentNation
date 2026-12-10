@@ -6,7 +6,11 @@ import Logo from "./Logo";
 export default function Modal({ title, subtitle, onClose, children }) {
   const boxRef = useRef(null);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+
+  // Always call the latest onClose
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   // Escape key closes the pop-up
   useEffect(() => {

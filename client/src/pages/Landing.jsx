@@ -30,7 +30,7 @@ export default function Landing() {
         <a href="/" className="brand"><Logo /> <span>Paysplit</span></a>
         <nav aria-label="Main" className="nav-links">
           <a href="#about">About PaySplit</a>
-          <a href="#how">Blog</a>
+          <a href="#about">Blog</a>
           <a href="#contact">Contact</a>
         </nav>
         <div className="nav-actions">

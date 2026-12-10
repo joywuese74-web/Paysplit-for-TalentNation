@@ -1,32 +1,90 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useAuth } from "./AuthContext";
-import ProtectedRoute from "./ProtectedRoute";
-import Landing from "./pages/Landing";
+// Every request to the PaySplit API goes through here.
+const API_URL = import.meta.env.VITE_API_URL;
+const KEY = "paysplit_session";
 
-// TEMPORARY: replaced by the Figma dashboard next
-function Dashboard() {
-  const { user, logout } = useAuth();
-  return (
-    <div style={{ margin: 40 }}>
-      <h1>Hello, {user.firstName}!</h1>
-      <p>KYC status: {user.kycStatus}</p>
-      <button onClick={logout}>Log out</button>
-    </div>
-  );
+// "Remember me" ticked -> localStorage (survives closing the browser)
+// not ticked           -> sessionStorage (cleared when the browser closes)
+function readSession() {
+  const raw = localStorage.getItem(KEY) || sessionStorage.getItem(KEY);
+  return raw ? JSON.parse(raw) : null;
 }
 
-// TEMPORARY: the KYC flow comes with Dojah
-function Kyc() {
-  return <div style={{ margin: 40 }}><h1>Identity verification</h1><p>Coming next.</p></div>;
+export function hasSession() {
+  return readSession() !== null;
 }
 
-export default function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-      <Route path="/kyc" element={<ProtectedRoute><Kyc /></ProtectedRoute>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+export function saveSession({ accessToken, refreshToken }, remember) {
+  clearSession();
+  (remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify({ accessToken, refreshToken }));
+}
+
+export function clearSession() {
+  localStorage.removeItem(KEY);
+  sessionStorage.removeItem(KEY);
+}
+
+// An error that carries the API's friendly messages
+export class ApiError extends Error {
+  constructor(messages, status, data) {
+    super(messages.join(" "));
+    this.messages = messages;
+    this.status = status;
+    this.data = data;
+  }
+}
+
+// Swap the refresh token for a new access token (returns true if it worked)
+async function refreshSession() {
+  const session = readSession();
+  if (!session?.refreshToken) return false;
+
+  const res = await fetch(`${API_URL}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: session.refreshToken }),
+  });
+  if (!res.ok) {
+    clearSession();
+    return false;
+  }
+  const remember = localStorage.getItem(KEY) !== null;
+  saveSession(await res.json(), remember);
+  return true;
+}
+
+// api("/api/wallets") or api("/api/wallets", { method: "POST", body: {...} })
+export async function api(path, { method = "GET", body } = {}) {
+  const send = () => {
+    const session = readSession();
+    return fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  };
+
+  let res;
+  try {
+    res = await send();
+  } catch {
+    throw new ApiError(["Can't reach PaySplit right now. Check your connection and try again."], 0);
+  }
+
+  // Token expired? Get a fresh one quietly and try ONCE more.
+  if (res.status === 401 && hasSession() && (await refreshSession())) {
+    res = await send();
+  }
+
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(data.errors || ["Something went wrong. Please try again."], res.status, data);
+  return data;
+}
+
+// Money: kobo (whole numbers) -> "₦850,000.00"
+export function naira(kobo) {
+  return "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
