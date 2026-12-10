@@ -1,0 +1,118 @@
+const express = require("express");
+const { z } = require("zod");
+const pool = require("../db/pool");
+const { withTransaction } = require("../db/tx");
+const { requireAuth } = require("../middleware/auth");
+
+const router = express.Router();
+router.use(requireAuth);   // EVERY wallet door needs a logged-in user
+
+const CATEGORIES = ["Savings", "Emergency", "Rent", "Bills", "Education", "Travel", "Investment", "Other"];
+
+const walletSchema = z.object({
+  name: z.string().trim().min(1, "Wallet name is required").max(60),
+  category: z.enum(CATEGORIES, { message: "Choose a valid category" }),
+  targetKobo: z.number().int("Target must be whole kobo").positive("Target must be more than 0").nullable().optional(),
+  description: z.string().trim().max(200).nullable().optional(),
+});
+
+const idSchema = z.string().uuid();
+const listErrors = (e) => e.issues.map((i) => i.message);
+
+// The database returns big numbers (BIGINT) as text, so turn them into numbers here
+function toWallet(row) {
+  const balanceKobo = Number(row.balance_kobo);
+  const targetKobo = row.target_kobo === null ? null : Number(row.target_kobo);
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    description: row.description,
+    balanceKobo,
+    targetKobo,
+    // Target progress is informational only: it never locks funds (PRD FR-10)
+    progressPercent: targetKobo ? Math.min(100, Math.floor((balanceKobo * 100) / targetKobo)) : null,
+    ruleId: row.rule_id,
+    createdAt: row.created_at,
+  };
+}
+
+// One query used by both "list" and "detail": balance = SUM of the wallet's ledger lines
+const WALLET_SELECT = `
+  SELECT w.id, w.name, w.category, w.description, w.target_kobo, w.created_at,
+         COALESCE(SUM(l.amount_kobo), 0) AS balance_kobo,
+         r.id AS rule_id
+  FROM wallets w
+  JOIN ledger_accounts a ON a.wallet_id = w.id
+  LEFT JOIN ledger_lines l ON l.account_id = a.id
+  LEFT JOIN split_rules r ON r.wallet_id = w.id AND r.deleted_at IS NULL
+  WHERE w.user_id = $1 AND w.archived_at IS NULL`;
+
+// ---- POST /api/wallets: create a wallet AND its ledger account together
+router.post("/", async (req, res) => {
+  const parsed = walletSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+  const { name, category, targetKobo = null, description = null } = parsed.data;
+
+  const walletId = await withTransaction(async (client) => {
+    const w = await client.query(
+      `INSERT INTO wallets (user_id, name, category, target_kobo, description)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [req.user.id, name, category, targetKobo, description]
+    );
+    await client.query(
+      "INSERT INTO ledger_accounts (user_id, type, wallet_id) VALUES ($1, 'wallet', $2)",
+      [req.user.id, w.rows[0].id]
+    );
+    await client.query(
+      "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'wallet.create', 'wallet', $2)",
+      [req.user.id, w.rows[0].id]
+    );
+    return w.rows[0].id;
+  });
+
+  const result = await pool.query(`${WALLET_SELECT} AND w.id = $2 GROUP BY w.id, r.id`, [req.user.id, walletId]);
+  res.status(201).json(toWallet(result.rows[0]));
+});
+
+// ---- GET /api/wallets: list MY wallets
+router.get("/", async (req, res) => {
+  const result = await pool.query(
+    `${WALLET_SELECT} GROUP BY w.id, r.id ORDER BY w.created_at`,
+    [req.user.id]
+  );
+  res.json(result.rows.map(toWallet));
+});
+
+// ---- GET /api/wallets/:id: one of MY wallets
+router.get("/:id", async (req, res) => {
+  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Wallet not found."] });
+
+  const result = await pool.query(`${WALLET_SELECT} AND w.id = $2 GROUP BY w.id, r.id`, [req.user.id, req.params.id]);
+  if (result.rows.length === 0) return res.status(404).json({ errors: ["Wallet not found."] });
+  res.json(toWallet(result.rows[0]));
+});
+
+// ---- PUT /api/wallets/:id: edit one of MY wallets
+router.put("/:id", async (req, res) => {
+  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Wallet not found."] });
+  const parsed = walletSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+  const { name, category, targetKobo = null, description = null } = parsed.data;
+
+  const updated = await pool.query(
+    `UPDATE wallets SET name = $3, category = $4, target_kobo = $5, description = $6
+     WHERE id = $1 AND user_id = $2 AND archived_at IS NULL RETURNING id`,
+    [req.params.id, req.user.id, name, category, targetKobo, description]
+  );
+  if (updated.rows.length === 0) return res.status(404).json({ errors: ["Wallet not found."] });
+
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'wallet.update', 'wallet', $2)",
+    [req.user.id, req.params.id]
+  );
+  const result = await pool.query(`${WALLET_SELECT} AND w.id = $2 GROUP BY w.id, r.id`, [req.user.id, req.params.id]);
+  res.json(toWallet(result.rows[0]));
+});
+
+module.exports = router;
