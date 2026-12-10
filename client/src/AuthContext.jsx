@@ -1,0 +1,57 @@
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { api, saveSession, clearSession, hasSession } from "./api";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);      // the logged-in user's profile, or null
+  const [loading, setLoading] = useState(true);
+
+  // Ask the API "who am I?"
+  const loadMe = useCallback(async () => {
+    try {
+      setUser(await api("/api/me"));
+    } catch {
+      clearSession();
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // When the app opens: if a session is saved, load the user
+  useEffect(() => {
+    if (hasSession()) loadMe();
+    else setLoading(false);
+  }, [loadMe]);
+
+  const signup = (form) => api("/api/auth/signup", { method: "POST", body: form });
+  const resendCode = (email) => api("/api/auth/resend-code", { method: "POST", body: { email } });
+
+  async function verifyEmail(email, code) {
+    const session = await api("/api/auth/verify-email", { method: "POST", body: { email, code } });
+    saveSession(session, false);
+    await loadMe();
+  }
+
+  async function login(email, password, remember) {
+    const session = await api("/api/auth/login", { method: "POST", body: { email, password } });
+    saveSession(session, remember);
+    await loadMe();
+  }
+
+  function logout() {
+    clearSession();
+    setUser(null);
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, loading, signup, resendCode, verifyEmail, login, logout, reloadUser: loadMe }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
