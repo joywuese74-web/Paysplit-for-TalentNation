@@ -59,3 +59,9 @@ test("refuses a bad salary instead of guessing", () => {
   assert.throws(() => runSplit(-500, []));
   assert.throws(() => runSplit(100.5, []));   // half a kobo is not allowed
 });
+
+test("no active rules: status is no_active_rules (not 'failed') and the salary stays", () => {
+  const result = runSplit(20000000, []);
+  assert.equal(result.status, "no_active_rules");
+  assert.equal(result.remaining, 20000000);
+});

@@ -7,8 +7,12 @@ function runSplit(salaryKobo, rules) {
     throw new Error("salaryKobo must be a positive whole number of kobo");
   }
 
+  // NEW: no active rules means nothing to do. That isn't a failure, and we must not call it one.
+  if (rules.length === 0) {
+    return { salaryKobo, totalAllocated: 0, remaining: salaryKobo, status: "no_active_rules", allocations: [] };
+  }
+
   // 2. Sort: lowest priority number first; if equal, the older rule first.
-  //    [...rules] makes a copy, so we don't change the caller's list.
   const ordered = [...rules].sort((a, b) => {
     if (a.priority !== b.priority) return a.priority - b.priority;
     return new Date(a.createdAt) - new Date(b.createdAt);
