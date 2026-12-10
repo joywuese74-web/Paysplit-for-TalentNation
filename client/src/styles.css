@@ -54,23 +54,25 @@ button, input, select { font: inherit; }
 .nav-login { background: none; border: 0; color: #fff; cursor: pointer; font-size: 17px; display: flex; align-items: center; gap: 8px; }
 .nav .btn-primary { padding: 18px 18px; border-radius: 6px; font-weight: 500; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 
-/* First screen: the Figma laptop scene is the background; text sits on the left */
+/* First screen: the hero picture (1758 x 889) is the background, shown WHOLE at every width,
+   so the laptop always sits exactly where it does in the design. Text is positioned in %
+   of the same frame, so it scales together with the picture. */
 .landing-top {
-  min-height: 100vh; display: flex; flex-direction: column;
-  background: #0c0b0b url("/hero-scene.jpg") right bottom / cover no-repeat;
+  position: relative; aspect-ratio: 1758 / 889;
+  background: #0c0b0b url("/hero-scene-v2.jpg") center top / 100% auto no-repeat;
 }
-.hero { flex: 1; padding: 17vh 4vw 8vh; }
+.hero { position: absolute; left: 4.1%; top: 27%; }
 .hero h1 {
-  font-size: clamp(40px, 4.7vw, 92px); line-height: 0.95; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 32px;
+  font-size: 4.75vw; line-height: 0.92; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 2.6vw;
 }
 .hero h1 span { display: block; }
-.store-badges { display: flex; gap: 12px; flex-wrap: wrap; }
+.store-badges { display: flex; gap: 0.9vw; flex-wrap: wrap; }
 .store-badge {
-  display: flex; align-items: center; gap: 12px; background: #111; border-radius: 14px;
-  padding: 12px 20px; font-weight: 500; font-size: 18px; line-height: 1.15;
+  display: flex; align-items: center; gap: 0.8vw; background: #111; border-radius: 0.9vw;
+  padding: 0.75vw 1.3vw; font-weight: 500; font-size: clamp(12px, 1.2vw, 22px); line-height: 1.15;
 }
-.store-badge svg { flex: none; }
-.store-badge small { display: block; font-weight: 400; font-size: 12px; color: #d4d4d4; }
+.store-badge svg { flex: none; width: 1.7vw; height: 1.7vw; min-width: 18px; min-height: 18px; }
+.store-badge small { display: block; font-weight: 400; font-size: 0.66em; color: #d4d4d4; }
 
 .about { padding: 60px 4vw; max-width: 900px; }
 .about h2 { font-weight: 500; }
@@ -131,8 +133,13 @@ button, input, select { font: inherit; }
 @media (max-width: 820px) {
   .nav-links { display: none; }
   .nav-actions { gap: 14px; }
-  .landing-top { background-size: 170% auto; background-position: 75% bottom; }
-  .hero { padding: 8vh 4vw 60vw; }
+  .nav .btn-primary { padding: 10px 14px; white-space: nowrap; font-size: 14px; }
+  .nav-login { font-size: 15px; }
+  .landing-top { aspect-ratio: auto; background-size: 170% auto; background-position: 75% bottom; }
+  .hero { position: static; padding: 8vh 4vw 70vw; }
+  .hero h1 { font-size: 40px; margin-bottom: 24px; }
+  .store-badges { gap: 10px; }
+  .store-badge { padding: 10px 16px; border-radius: 12px; font-size: 16px; gap: 10px; }
   .field-row, .steps, .modal-actions { grid-template-columns: 1fr; }
 }
 
@@ -221,4 +228,61 @@ td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
   .cards { grid-template-columns: 1fr; }
   .user-name { display: none; }
   .topbar { flex-wrap: wrap; }
+}
+
+/* ===================== Wallets, beneficiaries, rules, transactions ===================== */
+.modal-wide { max-width: 560px; }
+.field select, .field input[type="date"] {
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; width: 100%; background: #fff;
+}
+fieldset.field { border: 0; padding: 0; margin: 0 0 12px; }
+fieldset.field legend { font-size: 13px; font-weight: 500; margin-bottom: 6px; padding: 0; }
+.btn-primary, .btn-outline, .btn-ghost { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.btn-ghost.danger { color: var(--danger); }
+.tag { font-size: 12px; background: #f1f5f9; color: var(--muted); border-radius: 999px; padding: 2px 10px; }
+
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.tile { display: grid; gap: 6px; color: var(--ink); text-decoration: none; border-top: 4px solid var(--accent, var(--blue)); }
+.tile:hover { box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08); }
+.tile-top { display: flex; justify-content: space-between; align-items: center; }
+.tile-name { color: var(--ink) !important; font-size: 17px !important; font-weight: 600 !important; margin: 4px 0 0 !important; }
+.tile .wallet-icon { background: var(--accent, var(--blue)); }
+.progress { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
+
+.cards.three { grid-template-columns: repeat(3, 1fr); }
+.cards.two { grid-template-columns: repeat(2, 1fr); }
+.page > div > .card { margin-bottom: 14px; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.details dt { color: var(--muted); font-size: 13px; }
+.details dd { margin: 0; font-weight: 500; }
+.rule-line { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.rule-line .btn-outline { grid-column: 1 / -1; justify-self: start; }
+
+.rule-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.rule-list li {
+  display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+}
+.priority { width: 34px; height: 34px; border-radius: 50%; background: #e0f2fe; color: var(--blue-dark); display: grid; place-items: center; font-weight: 700; }
+.rule-main { display: grid; gap: 2px; }
+.rule-actions { grid-column: 2 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.narrow { max-width: 560px; }
+.filters { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters .field { margin: 0; }
+.pager { display: flex; gap: 8px; }
+.ref { font-size: 11px; word-break: break-all; }
+
+@media (max-width: 1100px) {
+  .filters { grid-template-columns: repeat(2, 1fr); }
+  .cards.three, .cards.two { grid-template-columns: 1fr; }
+}
+
+/* Printing a statement: hide navigation and controls */
+@media print {
+  .topbar, .no-print { display: none !important; }
+  .page { padding: 0; }
+  .card { border: 0; }
+  body { background: #fff; }
 }
