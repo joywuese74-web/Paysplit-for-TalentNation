@@ -14,8 +14,8 @@ const querySchema = z.object({
   type: z.enum(TYPES).optional(),
   status: z.enum(["success", "pending", "failed", "retrying"]).optional(),
   walletId: z.string().uuid().optional(),
-  from: z.string().date().optional(),   // YYYY-MM-DD
-  to: z.string().date().optional(),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // YYYY-MM-DD
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   search: z.string().trim().max(60).optional(),
 });
 
@@ -34,14 +34,15 @@ router.get("/", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ errors: parsed.error.issues.map((i) => i.message) });
   const q = parsed.data;
 
-  // Build the WHERE clause piece by piece, always with $placeholders (never pasted text)
+  // Build the WHERE clause piece by piece, always with $placeholders (never pasted text).
+  // Every "?" in a piece becomes the SAME numbered placeholder for that value.
   const params = [req.user.id];
   const where = ["(fa.user_id = $1 OR ta.user_id = $1)"];
-  const add = (sql, value) => { params.push(value); where.push(sql.replace("?", `$${params.length}`)); };
+  const add = (sql, value) => { params.push(value); where.push(sql.replaceAll("?", `$${params.length}`)); };
 
   if (q.type) add("e.type = ?", q.type);
   if (q.status) add("COALESCE(t.status, 'success') = ?", q.status);
-  if (q.walletId) add("(fa.wallet_id = ? OR ta.wallet_id = ?)".replace("?", "?"), q.walletId);
+  if (q.walletId) add("(fa.wallet_id = ? OR ta.wallet_id = ?)", q.walletId);
   if (q.from) add("e.created_at >= (?::date AT TIME ZONE 'Africa/Lagos')", q.from);
   if (q.to) add("e.created_at < ((?::date + 1) AT TIME ZONE 'Africa/Lagos')", q.to);
   if (q.search) add("(e.description ILIKE ? OR e.reference ILIKE ?)", `%${q.search}%`);

@@ -3,7 +3,7 @@ import Logo from "./Logo";
 
 // An accessible pop-up: Escape closes it, clicking outside closes it,
 // and the cursor starts in the first field.
-export default function Modal({ title, subtitle, onClose, children }) {
+export default function Modal({ title, subtitle, onClose, children, showLogo = true, wide = false }) {
   const boxRef = useRef(null);
   const closeRef = useRef(onClose);
 
@@ -27,9 +27,9 @@ export default function Modal({ title, subtitle, onClose, children }) {
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={boxRef}>
+      <div className={`modal${wide ? " modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={boxRef}>
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
-        <div className="modal-logo"><Logo size={34} color="#0f172a" /></div>
+        {showLogo && <div className="modal-logo"><Logo size={34} color="#0f172a" /></div>}
         <h2 id="modal-title">{title}</h2>
         {subtitle && <p className="modal-subtitle">{subtitle}</p>}
         {children}

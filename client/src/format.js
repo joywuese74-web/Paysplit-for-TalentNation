@@ -45,3 +45,24 @@ const TYPE_LABELS = {
   reversal: "Reversal",
 };
 export const typeLabel = (type) => TYPE_LABELS[type] || type;
+
+// "80,000" or "80000.50" (naira typed by the user) -> 8000000 kobo, or null if invalid
+export function toKobo(text) {
+  const clean = String(text ?? "").replace(/[,\s₦]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}
+
+// kobo -> "80000" for putting back into an input box
+export const koboToInput = (kobo) => (kobo == null ? "" : String(kobo / 100));
+
+// basis points -> "20%" and "20" -> 2000
+export const bpToPercent = (bp) => `${(bp / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
+export function percentToBp(text) {
+  const n = Number(String(text).replace("%", "").trim());
+  if (!Number.isFinite(n) || n <= 0 || n > 100) return null;
+  return Math.round(n * 100);
+}
+
+// How a rule's amount reads: "₦80,000" or "20% of salary"
+export const ruleAmount = (rule) => (rule.method === "fixed" ? naira(rule.value) : `${bpToPercent(rule.value)} of salary`);

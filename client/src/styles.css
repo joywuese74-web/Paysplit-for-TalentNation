@@ -54,16 +54,16 @@ button, input, select { font: inherit; }
 .nav-login { background: none; border: 0; color: #fff; cursor: pointer; font-size: 17px; display: flex; align-items: center; gap: 8px; }
 .nav .btn-primary { padding: 18px 18px; border-radius: 6px; font-weight: 500; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 
-/* First screen: the hero picture (1758 x 889) is the background, shown WHOLE at every width,
+/* First screen: the Figma frame (1440 x 908) is the background, shown WHOLE at every width,
    so the laptop always sits exactly where it does in the design. Text is positioned in %
    of the same frame, so it scales together with the picture. */
 .landing-top {
-  position: relative; aspect-ratio: 1758 / 889;
-  background: #0c0b0b url("/hero-scene-v2.jpg") center top / 100% auto no-repeat;
+  position: relative; aspect-ratio: 1440 / 908;
+  background: #0c0b0b url("/hero-scene.jpg") center top / 100% auto no-repeat;
 }
-.hero { position: absolute; left: 4.1%; top: 27%; }
+.hero { position: absolute; left: 4.3%; top: 30%; }
 .hero h1 {
-  font-size: 4.75vw; line-height: 0.92; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 2.6vw;
+  font-size: 4.65vw; line-height: 0.93; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 3vw;
 }
 .hero h1 span { display: block; }
 .store-badges { display: flex; gap: 0.9vw; flex-wrap: wrap; }
