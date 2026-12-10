@@ -6,6 +6,7 @@ const authRoutes = require("./routes/auth");
 const meRoutes = require("./routes/me");
 const walletRoutes = require("./routes/wallets");
 const beneficiaryRoutes = require("./routes/beneficiaries");
+const ruleRoutes = require("./routes/rules");
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use("/api/auth", authRoutes);                   // sign-up and login (public
 app.use("/api/me", meRoutes);                       // "who am I?" (protected)
 app.use("/api/wallets", walletRoutes);              // wallets (protected)
 app.use("/api/beneficiaries", beneficiaryRoutes);   // beneficiaries (protected)
+app.use("/api/rules", ruleRoutes);                  // split rules (protected)
 
 // Unknown address
 app.use((req, res) => {
