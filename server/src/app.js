@@ -3,6 +3,7 @@ const helmet = require("helmet");
 const cors = require("cors");
 const pool = require("./db/pool");
 const authRoutes = require("./routes/auth");
+const meRoutes = require("./routes/me");
 
 const app = express();
 
@@ -21,7 +22,7 @@ app.get("/health", async (req, res) => {
   }
 });
 
-// Sign-up and login
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authRoutes);   // sign-up and login (public)
+app.use("/api/me", meRoutes);       // "who am I?" (protected)
 
 module.exports = app;   // must be the LAST line
