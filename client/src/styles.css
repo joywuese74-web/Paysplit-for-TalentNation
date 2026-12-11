@@ -323,4 +323,4 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .review-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .review-line > div:first-child { flex: 1 1 220px; min-width: 0; }
 @media (max-width: 900px) { .grid-even { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .admin-form { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .admin-form { grid-template-columns: 1fr; } }

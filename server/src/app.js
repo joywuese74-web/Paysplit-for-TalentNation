@@ -17,7 +17,17 @@ const adminRoutes = require("./routes/admin");
 const app = express();
 
 app.use(helmet());          // security headers
-app.use(cors());            // lets our frontend call this API
+// Render (our host) sits in front of the server, so trust its "real visitor IP" header.
+// Without this, the rate limiter would see every visitor as the same person.
+app.set("trust proxy", 1);
+
+// CORS: which websites may call this API from a browser.
+// On the live server CLIENT_URL = our Vercel address, so other websites are blocked.
+// On your computer CLIENT_URL is not set, so any local address works.
+const allowedOrigins = (process.env.CLIENT_URL || "").split(",").map((s) => s.trim()).filter(Boolean);
+app.use(cors({
+  origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+}));
 // Webhooks come BEFORE express.json: checking Monnify's signature needs the body exactly as sent
 app.use("/api/webhooks", webhookRoutes);             // Monnify calls these (public, signature-checked)
 
