@@ -58,6 +58,9 @@ router.get("/", async (req, res) => {
   if (req.user.kyc_status !== "approved") setupPrompts.push("Complete identity verification (KYC) to unlock salary splitting.");
   if (!req.user.phone || !req.user.country) setupPrompts.push("Add your country and phone number.");
   if (!req.user.expected_salary_day) setupPrompts.push("Set the day your salary usually arrives.");
+  if (salaryAccount && salaryAccount.status === "failed") {
+    setupPrompts.push("We couldn't open your salary account. Go to Identity verification and press Try again.");
+  }
   if (!salaryAccount) {
     setupPrompts.push(req.user.kyc_status === "approved"
       ? "Your salary account is being set up."

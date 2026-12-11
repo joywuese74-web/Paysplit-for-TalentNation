@@ -11,16 +11,7 @@ import Rules from "./pages/Rules";
 import RuleForm from "./pages/RuleForm";
 import SplitDetail from "./pages/SplitDetail";
 import Transactions from "./pages/Transactions";
-
-// TEMPORARY placeholder for the KYC page (comes with Dojah)
-function Kyc() {
-  return (
-    <div className="card">
-      <h1>Identity verification</h1>
-      <p className="muted">Coming next.</p>
-    </div>
-  );
-}
+import Kyc from "./pages/Kyc";
 
 export default function App() {
   return (

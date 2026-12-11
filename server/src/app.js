@@ -10,12 +10,13 @@ const ruleRoutes = require("./routes/rules");
 const splitRoutes = require("./routes/splits");
 const transactionRoutes = require("./routes/transactions");
 const dashboardRoutes = require("./routes/dashboard");
+const kycRoutes = require("./routes/kyc");
 
 const app = express();
 
 app.use(helmet());          // security headers
 app.use(cors());            // lets our frontend call this API
-app.use(express.json());    // lets the server read JSON
+app.use(express.json({ limit: "2mb" }));   // lets the server read JSON (2mb so a selfie photo fits)
 
 // Health check: is the server alive AND can it reach the database?
 app.get("/health", async (req, res) => {
@@ -36,6 +37,7 @@ app.use("/api/rules", ruleRoutes);                   // split rules (protected)
 app.use("/api/splits", splitRoutes);                 // split history + Run Now (protected)
 app.use("/api/transactions", transactionRoutes);     // transaction history (protected)
 app.use("/api/dashboard", dashboardRoutes);          // dashboard summary (protected)
+app.use("/api/kyc", kycRoutes);                      // identity verification + salary account (protected)
 
 // Unknown address
 app.use((req, res) => {
