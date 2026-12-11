@@ -11,11 +11,16 @@ const splitRoutes = require("./routes/splits");
 const transactionRoutes = require("./routes/transactions");
 const dashboardRoutes = require("./routes/dashboard");
 const kycRoutes = require("./routes/kyc");
+const webhookRoutes = require("./routes/webhooks");
+const adminRoutes = require("./routes/admin");
 
 const app = express();
 
 app.use(helmet());          // security headers
 app.use(cors());            // lets our frontend call this API
+// Webhooks come BEFORE express.json: checking Monnify's signature needs the body exactly as sent
+app.use("/api/webhooks", webhookRoutes);             // Monnify calls these (public, signature-checked)
+
 app.use(express.json({ limit: "2mb" }));   // lets the server read JSON (2mb so a selfie photo fits)
 
 // Health check: is the server alive AND can it reach the database?
@@ -38,6 +43,7 @@ app.use("/api/splits", splitRoutes);                 // split history + Run Now 
 app.use("/api/transactions", transactionRoutes);     // transaction history (protected)
 app.use("/api/dashboard", dashboardRoutes);          // dashboard summary (protected)
 app.use("/api/kyc", kycRoutes);                      // identity verification + salary account (protected)
+app.use("/api/admin", adminRoutes);                  // admin tools (admins only)
 
 // Unknown address
 app.use((req, res) => {

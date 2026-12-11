@@ -1,5 +1,6 @@
 // ADAPTER: Monnify (salary collection accounts for Nigeria). Follows the payment port in ports/paymentProvider.js.
 // Docs: https://developers.monnify.com
+const crypto = require("crypto");
 const ProviderError = require("./ProviderError");
 
 const baseUrl = () => process.env.MONNIFY_BASE_URL || "https://sandbox.monnify.com";
@@ -75,4 +76,40 @@ async function createSalaryAccount({ reference, accountName, email, method, idNu
   throw new ProviderError("monnify", `create reserved account failed: ${created.responseMessage}`);
 }
 
-module.exports = { name: "monnify", createSalaryAccount };
+// ---------- Webhooks (Monnify calling US when money arrives) ----------
+
+// Monnify signs every webhook: HMAC-SHA512 of the exact raw body, using our secret key.
+// If we make the same signature, the message really came from Monnify and wasn't changed.
+function signWebhook(rawBody) {
+  if (!process.env.MONNIFY_SECRET) throw new ProviderError("monnify", "MONNIFY_SECRET missing in .env");
+  return crypto.createHmac("sha512", process.env.MONNIFY_SECRET).update(rawBody).digest("hex");
+}
+
+function verifyWebhook(rawBody, signature) {
+  if (!signature) return false;
+  const expected = Buffer.from(signWebhook(rawBody));
+  const received = Buffer.from(String(signature));
+  // timingSafeEqual: compares without leaking timing hints to an attacker
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
+}
+
+// Turn Monnify's message into what PaySplit needs, or null if it isn't a salary arriving.
+// Monnify sends amounts in naira (e.g. 200000.00); we store kobo.
+function parseSalaryEvent(payload) {
+  const d = payload?.eventData || {};
+  const isSalary = payload?.eventType === "SUCCESSFUL_TRANSACTION"
+    && d.product?.type === "RESERVED_ACCOUNT"
+    && d.paymentStatus === "PAID";
+  if (!isSalary) return null;
+
+  const amountKobo = Math.round(Number(d.amountPaid) * 100);
+  if (!d.transactionReference || !d.product.reference || !Number.isSafeInteger(amountKobo) || amountKobo <= 0) return null;
+
+  return {
+    eventId: d.transactionReference,          // Monnify's unique id for this payment
+    accountReference: d.product.reference,    // our PAYSPLIT-<userId> reference
+    amountKobo,
+  };
+}
+
+module.exports = { name: "monnify", createSalaryAccount, signWebhook, verifyWebhook, parseSalaryEvent };

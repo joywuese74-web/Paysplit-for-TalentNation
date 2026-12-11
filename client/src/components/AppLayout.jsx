@@ -23,6 +23,7 @@ export default function AppLayout() {
           <NavLink to="/wallets">My Wallet</NavLink>
           <NavLink to="/beneficiaries">Beneficiaries</NavLink>
           <NavLink to="/rules">Split Rules</NavLink>
+          {user.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <div className="user-menu">
           <span className="avatar" aria-hidden="true">{initials}</span>

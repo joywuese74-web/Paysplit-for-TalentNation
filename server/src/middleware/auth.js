@@ -39,4 +39,12 @@ function requireKyc(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, requireKyc };
+// GUARD 3: admins only (test tools, KYC reviews). Always use AFTER requireAuth.
+function requireAdmin(req, res, next) {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({ errors: ["Only PaySplit admins can do this."] });
+  }
+  next();
+}
+
+module.exports = { requireAuth, requireKyc, requireAdmin };

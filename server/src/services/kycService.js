@@ -2,7 +2,9 @@
 //
 // kyc_status on the profile moves like this:
 //   not_started --(step 1: ID found, name OK)--> pending --(step 2: selfie matches)--> approved
-//                 (name doesn't match)        --> rejected     (selfie doesn't match) --> rejected
+//                 (name doesn't match)        --> in_review    (selfie doesn't match) --> rejected
+//   in_review --(admin allows it)--> pending (user enters the ID again, then the selfie)
+//   in_review --(admin rejects it)--> rejected
 // A rejected user can start again from step 1.
 //
 // We never store the full BVN/NIN: only the last 4 digits, in kyc_checks.
@@ -21,6 +23,7 @@ class KycError extends Error {
 }
 
 const PROVIDER_DOWN = "We couldn't reach our verification partner. Please try again in a few minutes.";
+const ADMIN_ALLOWED = "Approved by admin after review";
 const last4 = (idNumber) => idNumber.slice(-4);
 
 function providerFor(user) {
@@ -62,6 +65,9 @@ async function getStatus(user) {
     method: user.kyc_method,
     sandbox: provider ? provider.isSandbox() : false,
     lastReason: user.kyc_status === "rejected" && lastCheck ? lastCheck.reason : null,
+    reviewNote: user.kyc_status === "pending" && lastCheck?.reason === ADMIN_ALLOWED
+      ? "Our team has reviewed your details. Enter your ID number again to continue."
+      : null,
     salaryAccount: account
       ? { accountNumber: account.account_number, accountName: account.account_name, bankName: account.bank_name, status: account.status }
       : null,
@@ -71,6 +77,9 @@ async function getStatus(user) {
 // STEP 1: look up the BVN/NIN and compare the name
 async function checkIdentity(user, { method, idNumber }) {
   if (user.kyc_status === "approved") throw new KycError(409, "Your identity is already verified.");
+  if (user.kyc_status === "in_review") {
+    throw new KycError(409, "Your details are being reviewed. We'll notify you when it's done.");
+  }
   const provider = providerFor(user);
 
   let identity;
@@ -89,21 +98,34 @@ async function checkIdentity(user, { method, idNumber }) {
   const profileName = { firstName: user.first_name, lastName: user.last_name };
   const nameOk = namesMatch(profileName, identity);
 
+  // Did an admin already review this exact ID and allow the name difference?
+  const allowed = (await pool.query(
+    `SELECT 1 FROM kyc_checks WHERE user_id = $1 AND step = 'identity' AND result = 'passed'
+     AND reason = $2 AND id_last4 = $3 AND method = $4 LIMIT 1`,
+    [user.id, ADMIN_ALLOWED, last4(idNumber), method]
+  )).rows.length > 0;
+
   // Sandbox test IDs belong to made-up people, so the name can't match yours there.
-  // In live mode a mismatch is a rejection.
-  if (!nameOk && !provider.isSandbox()) {
+  // In live mode a mismatch goes to a person to review (like real banks do), unless already allowed.
+  if (!nameOk && !provider.isSandbox() && !allowed) {
     const reason = `The name on your ${method} doesn't match the name on your PaySplit account.`;
     await withTransaction(async (db) => {
       await recordCheck(db, user, provider, { method, idNumber, step: "identity", result: "failed", reason });
-      await setStatus(db, user, "rejected", method, "kyc.rejected", { step: "identity", reason: "name_mismatch" });
+      await setStatus(db, user, "in_review", method, "kyc.in_review", { step: "identity", reason: "name_mismatch" });
+      await db.query(
+        "INSERT INTO notifications (user_id, type, title, body) VALUES ($1, 'kyc.in_review', $2, $3)",
+        [user.id, "We're reviewing your details", `${reason} Our team will review it, usually within 1 working day.`]
+      );
     });
-    throw new KycError(422, `${reason} Use your own ${method}, or contact support if your name has changed.`);
+    return { status: "in_review" };
   }
+
+  let note = null;
+  if (!nameOk) note = allowed ? "Name difference allowed after admin review" : "Name check skipped (sandbox test data)";
 
   await withTransaction(async (db) => {
     await recordCheck(db, user, provider, {
-      method, idNumber, step: "identity", result: "passed",
-      reason: nameOk ? null : "Name check skipped (sandbox test data)",
+      method, idNumber, step: "identity", result: "passed", reason: note,
     });
     await setStatus(db, user, "pending", method, "kyc.identity_passed", { method, sandbox: provider.isSandbox() });
   });
@@ -112,7 +134,7 @@ async function checkIdentity(user, { method, idNumber }) {
     status: "pending",
     // Show only the first name and an initial: enough for the user to recognise, not a data leak
     foundName: `${identity.firstName} ${identity.lastName.charAt(0)}.`,
-    nameCheck: nameOk ? "matched" : "skipped_in_sandbox",
+    nameCheck: nameOk ? "matched" : allowed ? "allowed_after_review" : "skipped_in_sandbox",
   };
 }
 
@@ -225,10 +247,64 @@ async function retrySalaryAccount(user, { idNumber }) {
   return openSalaryAccount(user, user.kyc_method, idNumber);
 }
 
+// ---------- Admin: review users whose name didn't match ----------
+
+async function listReviews() {
+  const rows = (await pool.query(
+    `SELECT p.id, p.first_name, p.last_name, p.email, p.kyc_method,
+            c.id_last4, c.reason, c.created_at
+     FROM profiles p
+     JOIN LATERAL (
+       SELECT id_last4, reason, created_at FROM kyc_checks
+       WHERE user_id = p.id AND step = 'identity' AND result = 'failed'
+       ORDER BY created_at DESC LIMIT 1
+     ) c ON true
+     WHERE p.kyc_status = 'in_review'
+     ORDER BY c.created_at`
+  )).rows;
+  return rows.map((r) => ({
+    userId: r.id, name: `${r.first_name} ${r.last_name}`, email: r.email, method: r.kyc_method,
+    idLast4: r.id_last4, reason: r.reason, submittedAt: r.created_at,
+  }));
+}
+
+// decision: "allow" (user continues to the selfie) or "reject"
+async function decideReview(admin, userId, decision) {
+  const user = (await pool.query("SELECT * FROM profiles WHERE id = $1", [userId])).rows[0];
+  if (!user || user.kyc_status !== "in_review") throw new KycError(404, "No review waiting for this user.");
+  const last = (await pool.query(
+    `SELECT provider, method, id_last4 FROM kyc_checks WHERE user_id = $1 AND step = 'identity' AND result = 'failed'
+     ORDER BY created_at DESC LIMIT 1`,
+    [userId]
+  )).rows[0];
+
+  const allow = decision === "allow";
+  await withTransaction(async (db) => {
+    await db.query(
+      `INSERT INTO kyc_checks (user_id, provider, method, id_last4, step, result, reason)
+       VALUES ($1, $2, $3, $4, 'identity', $5, $6)`,
+      [userId, last.provider, last.method, last.id_last4, allow ? "passed" : "failed",
+       allow ? ADMIN_ALLOWED : "Rejected by admin after review"]
+    );
+    await db.query("UPDATE profiles SET kyc_status = $2 WHERE id = $1", [userId, allow ? "pending" : "rejected"]);
+    await db.query(
+      "INSERT INTO notifications (user_id, type, title, body) VALUES ($1, $2, $3, $4)",
+      allow
+        ? [userId, "kyc.review_allowed", "Your details were approved", "Please finish identity verification: enter your ID again, then take a selfie."]
+        : [userId, "kyc.review_rejected", "Identity verification unsuccessful", "We couldn't confirm your details. Use an ID in your own name, or contact support."]
+    );
+    await db.query(
+      "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, $2, 'profile', $3)",
+      [admin.id, allow ? "kyc.review_allowed" : "kyc.review_rejected", userId]
+    );
+  });
+  return { userId, status: allow ? "pending" : "rejected" };
+}
+
 function toAccount(row) {
   return row
     ? { accountNumber: row.account_number, accountName: row.account_name, bankName: row.bank_name, status: row.status }
     : null;
 }
 
-module.exports = { KycError, getStatus, checkIdentity, checkSelfie, retrySalaryAccount };
+module.exports = { KycError, getStatus, checkIdentity, checkSelfie, retrySalaryAccount, listReviews, decideReview };

@@ -314,3 +314,13 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
   .choice-row { grid-template-columns: 1fr; }
   .selfie-frame { width: 220px; height: 220px; }
 }
+
+/* ---------- Admin ---------- */
+.admin-form { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; align-items: end; }
+.admin-form .field { margin-bottom: 0; }
+.grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.review-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.review-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.review-line > div:first-child { flex: 1 1 220px; min-width: 0; }
+@media (max-width: 900px) { .grid-even { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .admin-form { grid-template-columns: 1fr; } }

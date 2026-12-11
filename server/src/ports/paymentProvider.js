@@ -7,10 +7,13 @@
 //        -> { accountNumber, accountName, bankName }
 //        Calling it twice with the same reference must give back the SAME account (idempotent).
 //
-// Coming later: sendTransfer(...) and verifyWebhook(...).
+//   verifyWebhook(rawBody, signature)      -> true only if the webhook really came from the provider
+//   parseSalaryEvent(payload)              -> { eventId, accountReference, amountKobo } or null (not a salary)
+//
+// Coming later: sendTransfer(...).
 // If the provider is down or rejects us, the adapter throws ProviderError.
 
-const REQUIRED = ["createSalaryAccount"];
+const REQUIRED = ["createSalaryAccount", "verifyWebhook", "parseSalaryEvent"];
 
 function checkPaymentAdapter(adapter) {
   for (const fn of REQUIRED) {

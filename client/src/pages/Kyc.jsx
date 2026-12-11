@@ -94,6 +94,10 @@ export default function Kyc() {
     setBusy(true);
     try {
       const result = await api("/api/kyc/identity", { method: "POST", body: { method, idNumber } });
+      if (result.status === "in_review") {   // name didn't match: a person will check it
+        await done();
+        return;
+      }
       setFoundName(result.foundName);
       setStep(2);
     } catch (err) {
@@ -140,6 +144,30 @@ export default function Kyc() {
     );
   }
 
+  // ---- Name didn't match: waiting for our team
+  if (kyc.status === "in_review") {
+    return (
+      <div className="narrow">
+        <div className="page-head">
+          <div>
+            <h1>Identity verification</h1>
+            <p className="muted">Checked with your {kyc.method}.</p>
+          </div>
+          <span className="pill pill-in_review">In review</span>
+        </div>
+        <article className="card">
+          <h2>We're reviewing your details</h2>
+          <p>
+            The name on your {kyc.method} doesn't exactly match the name on your PaySplit account. This often happens with
+            middle names, maiden names or spelling differences, so our team checks it by hand.
+          </p>
+          <p className="muted">This usually takes 1 working day. We'll notify you when it's done; you don't need to do anything now.</p>
+        </article>
+        <p><Link to="/dashboard" className="btn-outline">Back to dashboard</Link></p>
+      </div>
+    );
+  }
+
   // ---- Not verified yet: the 2-step form
   return (
     <div className="narrow">
@@ -154,6 +182,8 @@ export default function Kyc() {
         <li className={step === 1 ? "current" : "done"}>1. Your ID number</li>
         <li className={step === 2 ? "current" : ""}>2. Selfie</li>
       </ol>
+
+      {kyc.reviewNote && step === 1 && <p className="form-info">{kyc.reviewNote}</p>}
 
       {kyc.status === "rejected" && step === 1 && (
         <p className="form-errors">
