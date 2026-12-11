@@ -4,6 +4,7 @@ const pool = require("../db/pool");
 const { requireAuth, requireKyc } = require("../middleware/auth");
 const { runSplit } = require("../core/splitEngine");
 const { executeSplit } = require("../services/splitService");
+const { sendPendingPayouts } = require("../services/transferService");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -57,6 +58,8 @@ router.post("/run-now", requireKyc, async (req, res) => {
     return res.status(409).json({ errors: ["No unsplit salary available. Nothing was moved."] });
   }
   const result = await executeSplit(salary.id, "manual");
+  // Send the beneficiary payouts this split created (in the background; see transferService)
+  sendPendingPayouts(req.user.id).catch((err) => console.error("Sending split payouts failed:", err.message));
   res.json(result);
 });
 

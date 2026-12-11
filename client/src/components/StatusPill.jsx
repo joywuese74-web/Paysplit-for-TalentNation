@@ -3,7 +3,7 @@ const LABELS = {
   success: "Success", successful: "Successful", pending: "Pending", failed: "Failed",
   retrying: "Retrying", skipped: "Skipped", partially_completed: "Partially completed",
   active: "Active", paused: "Paused", draft: "Draft",
-  approved: "Verified", rejected: "Rejected", in_review: "In review", not_started: "Not started",
+  approved: "Verified", awaiting_otp: "Needs code", rejected: "Rejected", in_review: "In review", not_started: "Not started",
 };
 
 export default function StatusPill({ status }) {

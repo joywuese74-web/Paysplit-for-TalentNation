@@ -2,7 +2,7 @@
 
 ## Done (backend)
 - Express API + Supabase Postgres; 15-table schema (`server/src/db/migrations/`)
-- Split engine (`core/splitEngine.js`) + double-entry ledger (`core/ledger.js`), dates in Lagos time; 31 tests (`npm test`)
+- Split engine (`core/splitEngine.js`) + double-entry ledger (`core/ledger.js`), dates in Lagos time; 36 tests (`npm test`)
 - Auth: Supabase Auth, 6-digit email code (Brevo SMTP), resend, refresh tokens, rate limiting, audit log
 - Guards: requireAuth (401), requireKyc (403)
 - Wallets, beneficiaries (masked account numbers), split rules (one per destination, KYC-gated activation)
@@ -13,6 +13,7 @@
 - Ports/adapters + region router (NG -> Dojah, Monnify); salary account = Monnify reserved account, opened on KYC approval
 - Monnify webhook: HMAC-SHA512 signature check, each event processed once, salary recorded + split automatically
 - Admin page: signed salary-payment simulator, KYC reviews, recent webhooks
+- Send money out (`004_wallet_transfers.sql`): send from wallet (account name check, OTP step), split payouts sent automatically, transfer webhooks, reversal on failure or bank reversal
 
 ## Done (frontend)
 - Landing page (Figma hero), sign-up/verify/login modals, dashboard, wallets, beneficiaries, split rules, Run Now, split history, transactions (CSV/PDF), identity verification (camera selfie or upload), admin page
@@ -32,7 +33,6 @@
 - Sender is a Gmail address via Brevo; production would use a custom domain (DKIM/DMARC)
 
 ## Next
-- Send money out: Monnify Transfers API (beneficiary payouts + send from wallet), transfer-status webhook, reversal on failure
 - Demo video (3-5 min)
 - Later: scheduler (reminders, missed salary), notifications/emails, profile page, OpenAPI
 

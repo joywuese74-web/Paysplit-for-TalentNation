@@ -9,11 +9,18 @@
 //
 //   verifyWebhook(rawBody, signature)      -> true only if the webhook really came from the provider
 //   parseSalaryEvent(payload)              -> { eventId, accountReference, amountKobo } or null (not a salary)
-//
-// Coming later: sendTransfer(...).
+//   validateAccount(bankCode, accountNumber) -> { accountName } or null
+//   sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber }) -> { status, detail }
+//   getTransferStatus(reference)           -> { status, detail } or null if the provider never received it
+//   authorizeTransfer(reference, code)     -> { status, detail }   (for providers that ask for a one-time code)
+//   parseTransferEvent(payload)            -> { eventId, reference, status } or null
+//   status is always one of: success | failed | awaiting_otp | pending
 // If the provider is down or rejects us, the adapter throws ProviderError.
 
-const REQUIRED = ["createSalaryAccount", "verifyWebhook", "parseSalaryEvent"];
+const REQUIRED = [
+  "createSalaryAccount", "verifyWebhook", "parseSalaryEvent",
+  "validateAccount", "sendTransfer", "getTransferStatus", "authorizeTransfer", "parseTransferEvent",
+];
 
 function checkPaymentAdapter(adapter) {
   for (const fn of REQUIRED) {

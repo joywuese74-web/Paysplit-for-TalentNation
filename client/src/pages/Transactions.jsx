@@ -6,7 +6,7 @@ import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
 
 const TYPES = [["", "All types"], ["salary_in", "Salary received"], ["wallet_allocation", "Wallet allocation"], ["beneficiary_transfer", "Beneficiary transfer"]];
-const STATUSES = [["", "All statuses"], ["success", "Success"], ["pending", "Pending"], ["failed", "Failed"], ["retrying", "Retrying"]];
+const STATUSES = [["", "All statuses"], ["success", "Success"], ["pending", "Pending"], ["awaiting_otp", "Needs code"], ["failed", "Failed"], ["retrying", "Retrying"]];
 
 // Turn rows into a CSV file and download it
 function downloadCsv(rows, filename) {

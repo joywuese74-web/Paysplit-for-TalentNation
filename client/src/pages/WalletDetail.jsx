@@ -5,6 +5,8 @@ import { naira, shortDate, ruleAmount } from "../format";
 import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
 import WalletForm from "../components/WalletForm";
+import SendMoneyModal from "../components/SendMoneyModal";
+import TransferList from "../components/TransferList";
 
 function LinkedRule({ ruleId, walletId }) {
   const { data: rule, error, loading } = useApi(`/api/rules/${ruleId}`);
@@ -22,11 +24,13 @@ function LinkedRule({ ruleId, walletId }) {
 export default function WalletDetail() {
   const { id } = useParams();
   const [editing, setEditing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentCount, setSentCount] = useState(0);   // bumps after a send, so the lists reload
   const { data: w, error, loading, reload } = useApi(`/api/wallets/${id}`);
-  const activity = useApi(`/api/transactions?walletId=${id}&limit=10`);
+  const activity = useApi(`/api/transactions?walletId=${id}&limit=10&r=${sentCount}`);
 
-  if (loading) return <p className="page-loading">Loading wallet…</p>;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (loading && !w) return <p className="page-loading">Loading wallet…</p>;   // keep the page (and any pop-up) while refreshing
+  if (error && !w) return <ErrorBox error={error} onRetry={reload} />;
 
   return (
     <div>
@@ -38,6 +42,7 @@ export default function WalletDetail() {
         </div>
         <div className="page-actions">
           <button type="button" className="btn-outline" onClick={() => setEditing(true)}>Edit wallet</button>
+          <button type="button" className="btn-primary" disabled={w.balanceKobo <= 0} onClick={() => setSending(true)}>Send money</button>
         </div>
       </div>
 
@@ -87,7 +92,9 @@ export default function WalletDetail() {
                     <td>{t.description}</td>
                     <td>{shortDate(t.createdAt)}</td>
                     <td><StatusPill status={t.status} /></td>
-                    <td className="num good">+{naira(t.amountKobo)}</td>
+                    {t.from === w.name
+                      ? <td className="num">−{naira(t.amountKobo)}</td>
+                      : <td className="num good">+{naira(t.amountKobo)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -96,6 +103,11 @@ export default function WalletDetail() {
         )}
       </article>
 
+      <TransferList walletId={w.id} refreshKey={sentCount} title="Money sent from this wallet" />
+
+      {sending && (
+        <SendMoneyModal wallet={w} onClose={() => setSending(false)} onSent={() => { setSentCount((n) => n + 1); reload(); }} />
+      )}
       {editing && <WalletForm wallet={w} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
     </div>
   );

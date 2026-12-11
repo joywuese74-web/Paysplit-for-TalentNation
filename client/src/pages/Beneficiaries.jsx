@@ -3,6 +3,7 @@ import { useApi } from "../hooks/useApi";
 import { CATEGORY_COLOURS } from "../constants";
 import BeneficiaryForm from "../components/BeneficiaryForm";
 import ErrorBox from "../components/ErrorBox";
+import TransferList from "../components/TransferList";
 
 export default function Beneficiaries() {
   const navigate = useNavigate();
@@ -56,6 +57,7 @@ export default function Beneficiaries() {
       )}
 
       {creating && <BeneficiaryForm onClose={() => setParams({})} onSaved={handleSaved} />}
+      <TransferList />
     </div>
   );
 }

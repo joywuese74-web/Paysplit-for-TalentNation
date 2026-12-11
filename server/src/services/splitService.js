@@ -144,9 +144,9 @@ async function executeSplit(salaryPaymentId, trigger) {
         }));
         // A pending transfer with a UNIQUE idempotency key: a retry can never pay twice
         await client.query(
-          `INSERT INTO transfers (allocation_id, beneficiary_id, idempotency_key, amount_kobo, status)
-           VALUES ($1, $2, $3, $4, 'pending')`,
-          [alloc.rows[0].id, r.beneficiary_id, `transfer:${executionId}:${r.id}`, a.actual]
+          `INSERT INTO transfers (allocation_id, beneficiary_id, idempotency_key, amount_kobo, status, user_id, source)
+           VALUES ($1, $2, $3, $4, 'pending', $5, 'split')`,
+          [alloc.rows[0].id, r.beneficiary_id, `transfer:${executionId}:${r.id}`, a.actual, payment.user_id]
         );
       }
     }

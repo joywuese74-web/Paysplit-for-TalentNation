@@ -9,6 +9,7 @@
 const pool = require("../db/pool");
 const monnify = require("../adapters/monnify");
 const { recordSalary, executeSplit } = require("./splitService");
+const transfers = require("./transferService");
 
 class WebhookError extends Error {
   constructor(status, message) {
@@ -29,7 +30,9 @@ async function handleMonnifyWebhook(rawBody, signature, { source = "live" } = {}
   }
 
   const event = monnify.parseSalaryEvent(payload);
+  const transferEvent = event ? null : monnify.parseTransferEvent(payload);
   const eventId = event?.eventId
+    || transferEvent?.eventId
     || payload?.eventData?.transactionReference
     || `${payload?.eventType || "unknown"}:${Date.now()}`;
 
@@ -45,6 +48,14 @@ async function handleMonnifyWebhook(rawBody, signature, { source = "live" } = {}
   if (saved.processed_at) return { result: "duplicate", eventId };
 
   const markProcessed = () => pool.query("UPDATE webhook_events SET processed_at = now() WHERE id = $1", [saved.id]);
+
+  // A transfer WE sent has finished (success, failed or reversed)
+  if (transferEvent) {
+    const isOurs = /^[0-9a-f-]{36}$/i.test(transferEvent.reference);   // our references are transfer ids
+    if (isOurs) await transfers.applyStatus(transferEvent.reference, transferEvent.status, transferEvent.detail, { reversed: transferEvent.reversed });
+    await markProcessed();
+    return { result: isOurs ? "transfer_updated" : "ignored", eventId };
+  }
 
   if (!event) {   // not a salary arriving (e.g. another kind of Monnify event): keep it, do nothing
     await markProcessed();
@@ -70,6 +81,11 @@ async function handleMonnifyWebhook(rawBody, signature, { source = "live" } = {}
   const split = await executeSplit(salary.salaryPaymentId, "auto");
 
   await markProcessed();
+
+  // Send any beneficiary payouts this split created. Not awaited: Monnify gets its reply
+  // straight away; if sending fails, the transfers stay open and can be checked later.
+  transfers.sendPendingPayouts(account.user_id)
+    .catch((err) => console.error("Sending split payouts failed:", err.message));
   return { result: "processed", eventId, salaryPaymentId: salary.salaryPaymentId, amountKobo: event.amountKobo, split };
 }
 

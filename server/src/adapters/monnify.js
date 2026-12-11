@@ -112,4 +112,98 @@ function parseSalaryEvent(payload) {
   };
 }
 
-module.exports = { name: "monnify", createSalaryAccount, signWebhook, verifyWebhook, parseSalaryEvent };
+// ---------- Transfers (sending money OUT to a bank account) ----------
+// Money leaves from our Monnify wallet (MONNIFY_WALLET_ACCOUNT).
+// Monnify answers with a status; we turn it into one of ours:
+//   success | failed | awaiting_otp (Monnify emailed a code that must be entered) | pending (still processing)
+function toOurStatus(monnifyStatus) {
+  const s = String(monnifyStatus || "").toUpperCase();
+  if (s === "SUCCESS" || s === "COMPLETED") return "success";
+  if (s === "FAILED" || s === "REVERSED" || s === "EXPIRED" || s === "OTP_EMAIL_DISPATCH_FAILED") return "failed";
+  if (s === "PENDING_AUTHORIZATION") return "awaiting_otp";
+  return "pending";   // PENDING, IN_PROGRESS, or anything new: check again later
+}
+
+async function authHeader() {
+  return `Bearer ${await getToken()}`;
+}
+
+// Name check: whose account is this? Returns { accountName } or null if the bank says it doesn't exist
+async function validateAccount(bankCode, accountNumber) {
+  const data = await send(
+    `/api/v1/disbursements/account/validate?accountNumber=${encodeURIComponent(accountNumber)}&bankCode=${encodeURIComponent(bankCode)}`,
+    { auth: await authHeader() }
+  );
+  if (!data.requestSuccessful || !data.responseBody?.accountName) return null;
+  return { accountName: data.responseBody.accountName };
+}
+
+// Ask Monnify for the current status of a transfer. Returns { status } or null if Monnify never received it.
+async function getTransferStatus(reference) {
+  const data = await send(
+    `/api/v2/disbursements/single/summary?reference=${encodeURIComponent(reference)}`,
+    { auth: await authHeader() }
+  );
+  if (!data.requestSuccessful || !data.responseBody) return null;
+  return { status: toOurStatus(data.responseBody.status), detail: data.responseBody.status };
+}
+
+// Send money. The reference is OURS and never changes for the same transfer,
+// so if this is retried Monnify refuses the duplicate and we just read the status instead.
+async function sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber }) {
+  if (!process.env.MONNIFY_WALLET_ACCOUNT) throw new ProviderError("monnify", "MONNIFY_WALLET_ACCOUNT missing in .env");
+  const data = await send("/api/v2/disbursements/single", {
+    method: "POST",
+    auth: await authHeader(),
+    body: {
+      amount: amountKobo / 100,                 // Monnify wants naira
+      reference,
+      narration: (narration || "PaySplit transfer").slice(0, 100),
+      destinationBankCode: bankCode,
+      destinationAccountNumber: accountNumber,
+      currency: "NGN",
+      sourceAccountNumber: process.env.MONNIFY_WALLET_ACCOUNT,
+    },
+  });
+
+  if (data.requestSuccessful) {
+    return { status: toOurStatus(data.responseBody?.status), detail: data.responseBody?.status };
+  }
+  // Already sent before (e.g. a retry)? Then read its real status.
+  const existing = await getTransferStatus(reference);
+  if (existing) return existing;
+  // Monnify refused it outright (e.g. invalid account, transfers not enabled): no money left our wallet
+  return { status: "failed", detail: data.responseMessage || "Transfer was refused" };
+}
+
+// Enter the one-time code Monnify emailed, to release a transfer that is awaiting_otp
+async function authorizeTransfer(reference, code) {
+  const data = await send("/api/v2/disbursements/single/validate-otp", {
+    method: "POST",
+    auth: await authHeader(),
+    body: { reference, authorizationCode: code },
+  });
+  if (!data.requestSuccessful) return { status: "awaiting_otp", detail: data.responseMessage || "Code not accepted" };
+  return { status: toOurStatus(data.responseBody?.status), detail: data.responseBody?.status };
+}
+
+// Webhook about a transfer we sent: { eventId, reference, status } or null if it isn't one
+function parseTransferEvent(payload) {
+  const type = payload?.eventType;
+  const d = payload?.eventData || {};
+  const map = { SUCCESSFUL_DISBURSEMENT: "success", FAILED_DISBURSEMENT: "failed", REVERSED_DISBURSEMENT: "failed" };
+  if (!map[type] || !d.reference) return null;
+  return {
+    eventId: `${type}:${d.reference}`,
+    reference: d.reference,
+    status: map[type],
+    detail: d.status || type,
+    reversed: type === "REVERSED_DISBURSEMENT",   // the bank sent it back AFTER it had succeeded
+  };
+}
+
+module.exports = {
+  name: "monnify",
+  createSalaryAccount, signWebhook, verifyWebhook, parseSalaryEvent,
+  validateAccount, sendTransfer, getTransferStatus, authorizeTransfer, parseTransferEvent, toOurStatus,
+};

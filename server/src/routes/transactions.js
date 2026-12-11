@@ -12,7 +12,7 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   type: z.enum(TYPES).optional(),
-  status: z.enum(["success", "pending", "failed", "retrying"]).optional(),
+  status: z.enum(["success", "pending", "awaiting_otp", "failed", "retrying"]).optional(),
   walletId: z.string().uuid().optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // YYYY-MM-DD
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
