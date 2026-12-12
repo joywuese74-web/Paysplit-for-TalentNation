@@ -6,6 +6,7 @@ import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
 import WalletForm from "../components/WalletForm";
 import SendMoneyModal from "../components/SendMoneyModal";
+import MoveToSalaryModal from "../components/MoveToSalaryModal";
 import TransferList from "../components/TransferList";
 
 function LinkedRule({ ruleId, walletId }) {
@@ -25,6 +26,7 @@ export default function WalletDetail() {
   const { id } = useParams();
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [sentCount, setSentCount] = useState(0);   // bumps after a send, so the lists reload
   const { data: w, error, loading, reload } = useApi(`/api/wallets/${id}`);
   const activity = useApi(`/api/transactions?walletId=${id}&limit=10&r=${sentCount}`);
@@ -42,6 +44,7 @@ export default function WalletDetail() {
         </div>
         <div className="page-actions">
           <button type="button" className="btn-outline" onClick={() => setEditing(true)}>Edit wallet</button>
+          <button type="button" className="btn-outline" disabled={w.balanceKobo <= 0} onClick={() => setMoving(true)}>Move to salary account</button>
           <button type="button" className="btn-primary" disabled={w.balanceKobo <= 0} onClick={() => setSending(true)}>Send money</button>
         </div>
       </div>
@@ -105,6 +108,9 @@ export default function WalletDetail() {
 
       <TransferList walletId={w.id} refreshKey={sentCount} title="Money sent from this wallet" />
 
+      {moving && (
+        <MoveToSalaryModal wallet={w} onClose={() => setMoving(false)} onMoved={() => { setSentCount((n) => n + 1); reload(); }} />
+      )}
       {sending && (
         <SendMoneyModal wallet={w} onClose={() => setSending(false)} onSent={() => { setSentCount((n) => n + 1); reload(); }} />
       )}

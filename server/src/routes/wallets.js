@@ -3,6 +3,7 @@ const { z } = require("zod");
 const pool = require("../db/pool");
 const { withTransaction } = require("../db/tx");
 const { requireAuth } = require("../middleware/auth");
+const { moveToSalary, WalletError } = require("../services/walletService");
 
 const router = express.Router();
 router.use(requireAuth);   // EVERY wallet door needs a logged-in user
@@ -113,6 +114,24 @@ router.put("/:id", async (req, res) => {
   );
   const result = await pool.query(`${WALLET_SELECT} AND w.id = $2 GROUP BY w.id, r.id`, [req.user.id, req.params.id]);
   res.json(toWallet(result.rows[0]));
+});
+
+// POST /api/wallets/:id/move  { amountKobo, requestId }: move money back to the salary account (FR-11)
+const moveSchema = z.object({
+  amountKobo: z.number().int("Amount must be whole kobo").positive("Amount must be more than 0"),
+  requestId: z.string().uuid(),   // made once by the browser on the confirm step
+});
+
+router.post("/:id/move", async (req, res, next) => {
+  try {
+    if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Wallet not found."] });
+    const parsed = moveSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+    res.json(await moveToSalary(req.user, req.params.id, parsed.data));
+  } catch (err) {
+    if (err instanceof WalletError) return res.status(err.status).json({ errors: [err.message] });
+    next(err);
+  }
 });
 
 module.exports = router;

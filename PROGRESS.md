@@ -13,6 +13,7 @@
 - Ports/adapters + region router (NG -> Dojah, Monnify); salary account = Monnify reserved account, opened on KYC approval
 - Monnify webhook: HMAC-SHA512 signature check, each event processed once, salary recorded + split automatically
 - Admin page: signed salary-payment simulator, KYC reviews, recent webhooks
+- Move to salary account (FR-11): wallet -> salary account, two steps, free and instant, one move per confirmation
 - Send money out (`004_wallet_transfers.sql`): send from wallet (account name check, OTP step), split payouts sent automatically, transfer webhooks, reversal on failure or bank reversal
 
 ## Done (frontend)

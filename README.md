@@ -54,6 +54,7 @@ To see onboarding, **Create one** a new account: email code → identity verific
 
 **Wallets, beneficiaries and split rules**
 - **Wallets**: the user's own pots inside PaySplit (Savings, Rent, Emergency…) with optional targets and progress.
+- **Move to salary account**: take money out of a wallet and back into the salary account in two steps (amount, then a confirmation showing from, to, amount, fee and balance after). It's free and instant because the money never leaves PaySplit.
 - **Beneficiaries**: other people's bank accounts (bank + 10-digit account number, shown masked).
 - **Split rules**: a fixed amount or a percentage of salary, to a wallet or a beneficiary, ordered by priority. Rules start as drafts and can be activated, paused, edited or deleted. A review step shows exactly what a salary would do before saving.
 
@@ -167,7 +168,7 @@ npm run dev                  # http://localhost:5173
 | `monnifyWebhook.test.js` | Genuine signatures pass; edited bodies and fake signatures fail; naira converts to kobo exactly |
 | `monnifyTransfer.test.js` | Monnify transfer statuses map to ours (unknown is never treated as success); transfer webhooks, including reversals |
 
-The KYC, webhook, admin, transfer and API flows were also run end to end against a real Postgres database, with test stand-ins for Dojah and Monnify: successful, failed, refused, code-required and slow transfers, double clicks, two sends racing for the same money, late and repeated webhooks, and reversals. After all of them, the ledger still adds up to exactly zero.
+The KYC, webhook, admin, transfer, move-to-salary and API flows were also run end to end against a real Postgres database, with test stand-ins for Dojah and Monnify: successful, failed, refused, code-required and slow transfers, double clicks, two sends racing for the same money, late and repeated webhooks, and reversals. After all of them, the ledger still adds up to exactly zero.
 
 ---
 
@@ -180,7 +181,7 @@ All routes except auth and webhooks need `Authorization: Bearer <token>`.
 | Auth | `POST /api/auth/signup`, `/verify-email`, `/resend-code`, `/login`, `/refresh` |
 | Me | `GET /api/me`, `PUT /api/me/profile` |
 | KYC | `GET /api/kyc`, `POST /api/kyc/identity`, `/selfie`, `/salary-account` |
-| Wallets | `GET/POST /api/wallets`, `GET/PUT /api/wallets/:id` |
+| Wallets | `GET/POST /api/wallets`, `GET/PUT /api/wallets/:id`, `POST /api/wallets/:id/move` (move to salary account) |
 | Beneficiaries | `GET/POST /api/beneficiaries`, `GET/PUT /api/beneficiaries/:id` |
 | Split rules | `GET/POST /api/rules`, `GET /api/rules/preview`, `GET/PUT/DELETE /api/rules/:id`, `POST /api/rules/:id/activate`, `/pause` |
 | Splits | `GET/POST /api/splits/run-now`, `GET /api/splits`, `GET /api/splits/:id` |
