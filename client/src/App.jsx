@@ -7,7 +7,6 @@ import Wallets from "./pages/Wallets";
 import WalletDetail from "./pages/WalletDetail";
 import BeneficiaryDetail from "./pages/BeneficiaryDetail";
 import Rules from "./pages/Rules";
-import RuleForm from "./pages/RuleForm";
 import SplitDetail from "./pages/SplitDetail";
 import Transactions from "./pages/Transactions";
 import Kyc from "./pages/Kyc";
@@ -27,8 +26,8 @@ export default function App() {
         <Route path="/beneficiaries" element={<Navigate to="/wallets?tab=beneficiaries" replace />} />
         <Route path="/beneficiaries/:id" element={<BeneficiaryDetail />} />
         <Route path="/rules" element={<Rules />} />
-        <Route path="/rules/new" element={<RuleForm />} />
-        <Route path="/rules/:id/edit" element={<RuleForm />} />
+        <Route path="/rules/new" element={<Rules />} />
+        <Route path="/rules/:id/edit" element={<Rules />} />
         <Route path="/splits/:id" element={<SplitDetail />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/kyc" element={<Kyc />} />

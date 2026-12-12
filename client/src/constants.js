@@ -5,6 +5,7 @@ export const BENEFICIARY_CATEGORIES = ["Family", "Personal", "Rent", "Utilities"
 export const CATEGORY_COLOURS = {
   Savings: "#16a34a", Emergency: "#ea580c", Rent: "#0b9cf5", Bills: "#9333ea", Education: "#0d9488",
   Travel: "#db2777", Investment: "#7c3aed", Other: "#64748b", Family: "#e11d48", Personal: "#2563eb", Utilities: "#ca8a04",
+  Salary: "#0b9cf5", Transfer: "#475569", Wallet: "#64748b",
 };
 
 // Common Nigerian banks and their CBN bank codes

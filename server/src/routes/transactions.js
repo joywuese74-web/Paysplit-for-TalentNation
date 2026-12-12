@@ -28,6 +28,20 @@ function label(type, walletName) {
   return type;
 }
 
+// in = money arrived, out = money left PaySplit, move = between my own accounts
+const DIRECTION = {
+  salary_in: "in", beneficiary_transfer: "out", wallet_allocation: "move", wallet_to_salary: "move", reversal: "in",
+};
+
+// The category pill: the wallet's or beneficiary's category, or "Salary"
+function categoryOf(r) {
+  if (r.type === "salary_in") return "Salary";
+  if (r.type === "beneficiary_transfer" || r.type === "reversal") return r.beneficiary_category || "Transfer";
+  if (r.type === "wallet_allocation") return r.to_category || "Wallet";
+  if (r.type === "wallet_to_salary") return r.from_category || "Wallet";
+  return "Other";
+}
+
 // GET /api/transactions: every movement that touches one of MY ledger accounts
 router.get("/", async (req, res) => {
   const parsed = querySchema.safeParse(req.query);
@@ -58,12 +72,16 @@ router.get("/", async (req, res) => {
     LEFT JOIN wallets tw ON tw.id = ta.wallet_id
     -- a beneficiary payout's real status lives on its transfer (payout:X:Y <-> transfer:X:Y)
     LEFT JOIN transfers t ON t.idempotency_key = replace(e.reference, 'payout:', 'transfer:')
+    LEFT JOIN beneficiaries bn ON bn.id = t.beneficiary_id
     WHERE ${where.join(" AND ")}`;
 
   const total = await pool.query(`SELECT COUNT(*) ${FROM}`, params);
   const rows = await pool.query(
     `SELECT e.id, e.reference, e.type, e.description, e.created_at, lt.amount_kobo,
             fa.type AS from_type, fw.name AS from_wallet, ta.type AS to_type, tw.name AS to_wallet,
+            fw.category AS from_category, tw.category AS to_category,
+            bn.name AS beneficiary_name, bn.category AS beneficiary_category, bn.bank_name, bn.account_number,
+            t.failure_reason, t.narration, t.source AS transfer_source,
             COALESCE(t.status, 'success') AS status
      ${FROM}
      ORDER BY e.created_at DESC
@@ -85,6 +103,15 @@ router.get("/", async (req, res) => {
       to: label(r.to_type, r.to_wallet),
       status: r.status,
       createdAt: r.created_at,
+      // Figma extras: a short reference, a category pill and which way the money went
+      displayRef: `PAY-${r.id.slice(0, 8).toUpperCase()}`,
+      category: categoryOf(r),
+      direction: DIRECTION[r.type],
+      beneficiary: r.beneficiary_name
+        ? { name: r.beneficiary_name, bankName: r.bank_name, accountNumberMasked: "******" + r.account_number.slice(-4) }
+        : null,
+      narration: r.narration,
+      failureReason: r.failure_reason,
     })),
   });
 });
