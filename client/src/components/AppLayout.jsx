@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { useApi } from "../hooks/useApi";
 import Logo from "./Logo";
@@ -13,6 +13,7 @@ import { BellIcon, SearchIcon } from "./Icons";
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [panel, setPanel] = useState(null);   // "profile" | "signout" | "notifications" | null
   const notifications = useApi("/api/notifications");
   const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
@@ -41,8 +42,8 @@ export default function AppLayout() {
         <nav aria-label="Main" className="tabs">
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/transactions">Transactions</NavLink>
-          <NavLink to="/wallets">My Wallet</NavLink>
-          <NavLink to="/beneficiaries">Beneficiaries</NavLink>
+          {/* Beneficiary pages live under "My Wallet" too */}
+          <NavLink to="/wallets" className={({ isActive }) => (isActive || pathname.startsWith("/beneficiaries") ? "active" : "")}>My Wallet</NavLink>
           <NavLink to="/rules">Split Rules</NavLink>
           {user.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
         </nav>

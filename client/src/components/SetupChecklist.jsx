@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { useAccountLookup } from "../hooks/useAccountLookup";
 import Modal from "./Modal";
 import Stepper from "./Stepper";
 import ErrorList from "./ErrorList";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { naira, toKobo, koboToInput, percentToBp } from "../format";
-import { BANKS, BENEFICIARY_CATEGORIES, WALLET_CATEGORIES } from "../constants";
+import { BANKS, BENEFICIARY_CATEGORIES, WALLET_CATEGORIES, WALLET_COLOURS as COLOURS } from "../constants";
 
 const STEPS = [
   { title: "Income", text: "Who pays you and when" },
@@ -13,8 +14,6 @@ const STEPS = [
   { title: "Recipient", text: "Someone you pay (optional)" },
   { title: "Rule", text: "How your salary is split" },
 ];
-
-const COLOURS = ["#0b9cf5", "#16a34a", "#ea580c", "#9333ea", "#db2777", "#0d9488"];
 
 // "Configure your Salary Partitions" (Figma Setup Checklist): 4 short steps.
 // Each step saves straight away, so closing half-way never loses what was done.
@@ -43,7 +42,7 @@ export default function SetupChecklist({ onClose, onDone }) {
     setStep(step + 1);
   }
 
-  const props = { user, busy, run, next, errors, created, setCreated, setErrors, reloadUser };
+  const props = { user, busy, run, next, errors, created, setCreated, reloadUser };
 
   return (
     <Modal title="Configure your Salary Partitions" subtitle="Set up how your salary is shared out each payday. It takes about 2 minutes."
@@ -168,35 +167,12 @@ function WalletStep({ user, busy, run, next, errors, setCreated, created }) {
 }
 
 // ---- Step 3: Recipient (optional)
-function RecipientStep({ busy, run, next, errors, setErrors, setCreated, created }) {
+function RecipientStep({ busy, run, next, errors, setCreated, created }) {
   const [form, setForm] = useState({ bankCode: "058", accountNumber: "", name: "", category: "Family", narration: "" });
-  const [found, setFound] = useState(null);       // the name the bank returned
-  const [checking, setChecking] = useState(false);
-  const update = (field) => (e) => { setForm({ ...form, [field]: e.target.value }); };
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const bank = BANKS.find((b) => b.code === form.bankCode);
-
-  // As soon as there are 10 digits, ask the bank whose account it is
-  useEffect(() => {
-    if (!/^\d{10}$/.test(form.accountNumber)) return;
-    let cancelled = false;
-    const look = async () => {
-      setFound(null);
-      setErrors([]);
-      setChecking(true);
-      try {
-        const r = await api("/api/transfers/check-account", {
-          method: "POST", body: { bankCode: form.bankCode, bankName: bank.name, accountNumber: form.accountNumber },
-        });
-        if (!cancelled) setFound(r.accountName);
-      } catch (err) {
-        if (!cancelled) setErrors(err.messages || ["We couldn't check that account."]);
-      } finally {
-        if (!cancelled) setChecking(false);
-      }
-    };
-    look();
-    return () => { cancelled = true; };
-  }, [form.accountNumber, form.bankCode, bank.name, setErrors]);
+  // Ask the bank whose account this is, as soon as there are 10 digits
+  const { name: found, checking, problem } = useAccountLookup(form.bankCode, bank.name, form.accountNumber);
 
   function save(e) {
     e.preventDefault();
@@ -220,18 +196,19 @@ function RecipientStep({ busy, run, next, errors, setErrors, setCreated, created
       <p className="muted small">Someone you pay every month, like your landlord or family. Saving does not send any money.</p>
       <div className="field-row">
         <label className="field"><span>Bank</span>
-          <select value={form.bankCode} onChange={(e) => { setFound(null); update("bankCode")(e); }}>
+          <select value={form.bankCode} onChange={update("bankCode")}>
             {BANKS.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
           </select>
         </label>
         <label className="field"><span>Account number</span>
           <input value={form.accountNumber} inputMode="numeric" maxLength={10} placeholder="10 digits"
-            onChange={(e) => { setFound(null); setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") }); }} />
+            onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} />
         </label>
       </div>
       <p className="name-check" aria-live="polite">
         {checking && <span className="muted">Checking account…</span>}
         {found && <span className="good">✓ {found}</span>}
+        {problem && <span className="bad">{problem}</span>}
       </p>
       <div className="field-row">
         <label className="field"><span>Nickname</span>

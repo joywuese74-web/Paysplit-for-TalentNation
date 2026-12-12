@@ -309,6 +309,7 @@ function toTransfer(r) {
     status: r.status,
     amountKobo: Number(r.amount_kobo),
     narration: r.narration,
+    reference: r.provider_reference || r.idempotency_key,   // shown on the receipt
     failureReason: r.failure_reason,
     walletName: r.wallet_name,
     ruleName: r.rule_name,
@@ -331,10 +332,11 @@ async function getTransfer(user, transferId) {
   return toTransfer(r);
 }
 
-async function listTransfers(user, { walletId } = {}) {
+async function listTransfers(user, { walletId, beneficiaryId } = {}) {
   const params = [user.id];
   let extra = "";
-  if (walletId) { params.push(walletId); extra = " AND t.wallet_id = $2"; }
+  if (walletId) { params.push(walletId); extra += ` AND t.wallet_id = $${params.length}`; }
+  if (beneficiaryId) { params.push(beneficiaryId); extra += ` AND t.beneficiary_id = $${params.length}`; }
   const rows = (await pool.query(`${TRANSFER_SELECT} WHERE t.user_id = $1${extra} ORDER BY t.created_at DESC LIMIT 30`, params)).rows;
   return rows.map(toTransfer);
 }

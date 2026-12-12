@@ -512,3 +512,57 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .switch:disabled { cursor: not-allowed; }
 .form-success { background: #dcfce7; color: #166534; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
 @media (max-width: 900px) { .profile-layout { grid-template-columns: 1fr; } }
+
+/* ===== Batch D: My Wallet (wallets + beneficiaries) ===== */
+.tab-bar { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; }
+.tab-bar button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.tab-bar button[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); }
+.tab-bar .count { background: #f1f5f9; color: var(--muted); border-radius: 10px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
+
+.wallet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.wallet-card { position: relative; overflow: hidden; display: grid; gap: 6px; align-content: start; min-height: 170px; padding: 18px; border-radius: 16px; color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #0f172a)); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent); transition: transform 0.15s; }
+.wallet-card::after { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -60px; top: -70px; background: rgba(255, 255, 255, 0.12); }
+.wallet-card:hover { transform: translateY(-2px); }
+.wallet-card .tag { background: rgba(255, 255, 255, 0.2); color: #fff; justify-self: start; }
+.wallet-card-top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+.wallet-rule { font-size: 12px; opacity: 0.85; }
+.wallet-card-name { font-size: 17px; margin-top: 10px; }
+.wallet-card-balance { font-size: 24px; font-weight: 600; }
+.wallet-card small { opacity: 0.85; font-size: 12px; }
+.wallet-card.add { background: #fff; color: var(--blue); border: 2px dashed #bae6fd; box-shadow: none; place-content: center; justify-items: center; font: inherit; font-weight: 500; cursor: pointer; }
+.wallet-card.add::after { display: none; }
+.wallet-card.add span { font-size: 30px; line-height: 1; }
+.wallet-card.preview { min-height: 90px; margin-bottom: 14px; }
+.progress.light { background: rgba(255, 255, 255, 0.25); }
+.progress.light span { background: #fff; }
+
+.person { display: flex; align-items: center; gap: 10px; }
+.person > span:last-child { display: grid; gap: 1px; }
+.person small { font-size: 12px; }
+.avatar.sm { width: 32px; height: 32px; font-size: 13px; }
+.big-person h1 { margin: 0; }
+.stack { display: inline-grid; gap: 4px; justify-items: start; }
+.row-actions { white-space: nowrap; text-align: right; }
+.row-actions > * + * { margin-left: 6px; }
+.mono { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+
+.wallet-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 24px; border-radius: 16px; color: #fff; margin: 8px 0 14px;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, #0f172a)); }
+.wallet-hero h1 { margin: 8px 0 0; font-size: 26px; }
+.wallet-hero p { margin: 4px 0 0; opacity: 0.85; }
+.wallet-hero .tag { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.wallet-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.wallet-hero .btn-glass:disabled, .btn-white:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-white { background: #fff; color: var(--ink); border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 500; cursor: pointer; }
+.linked-rule { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.linked-rule > div { display: grid; gap: 2px; flex: 1; }
+.linked-rule p { margin: 0; flex: 1; }
+
+.receipt-amount { font-size: 30px; font-weight: 700; text-align: center; margin: 4px 0; }
+.center { text-align: center; }
+@media print {
+  body * { visibility: hidden; }
+  #receipt, #receipt * { visibility: visible; }
+  #receipt { position: absolute; inset: 0 auto auto 0; width: 100%; }
+}

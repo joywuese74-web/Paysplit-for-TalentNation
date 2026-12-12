@@ -6,14 +6,21 @@ import StatusPill from "./StatusPill";
 import ErrorBox from "./ErrorBox";
 import ErrorList from "./ErrorList";
 import OtpForm from "./OtpForm";
+import TransferReceipt from "./TransferReceipt";
 
 // Money sent OUT of PaySplit (from wallets and from salary splits), with its live status
-export default function TransferList({ walletId, refreshKey = 0, title = "Outgoing transfers" }) {
-  const path = `/api/transfers${walletId ? `?walletId=${walletId}` : ""}${refreshKey ? `${walletId ? "&" : "?"}r=${refreshKey}` : ""}`;
+// Filter with walletId OR beneficiaryId (or neither, for all of them)
+export default function TransferList({ walletId, beneficiaryId, refreshKey = 0, title = "Outgoing transfers", empty = "No money has been sent out yet." }) {
+  const query = new URLSearchParams();
+  if (walletId) query.set("walletId", walletId);
+  if (beneficiaryId) query.set("beneficiaryId", beneficiaryId);
+  if (refreshKey) query.set("r", refreshKey);
+  const path = `/api/transfers${query.size ? `?${query}` : ""}`;
   const { data, error, loading, reload } = useApi(path);
   const [busyId, setBusyId] = useState(null);
   const [openOtp, setOpenOtp] = useState(null);
   const [errors, setErrors] = useState([]);
+  const [receipt, setReceipt] = useState(null);
 
   async function checkStatus(id) {
     setErrors([]);
@@ -36,7 +43,7 @@ export default function TransferList({ walletId, refreshKey = 0, title = "Outgoi
       </div>
       {loading && <p className="muted">Loading…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
-      {data && data.length === 0 && <p className="muted state-box">No money has been sent out yet.</p>}
+      {data && data.length === 0 && <p className="muted state-box">{empty}</p>}
       {data && data.length > 0 && (
         <div className="table-wrap">
           <table>
@@ -59,6 +66,9 @@ export default function TransferList({ walletId, refreshKey = 0, title = "Outgoi
                     {t.status === "awaiting_otp" && (
                       <button type="button" className="link" onClick={() => setOpenOtp(openOtp === t.id ? null : t.id)}>Enter code</button>
                     )}
+                    {["success", "failed"].includes(t.status) && (
+                      <button type="button" className="link" onClick={() => setReceipt(t)}>Receipt</button>
+                    )}
                     {["pending", "retrying"].includes(t.status) && (
                       <button type="button" className="link" disabled={busyId === t.id} onClick={() => checkStatus(t.id)}>
                         {busyId === t.id ? "Checking…" : "Check status"}
@@ -73,6 +83,7 @@ export default function TransferList({ walletId, refreshKey = 0, title = "Outgoi
       )}
       {openOtp && <OtpForm transferId={openOtp} onDone={() => { setOpenOtp(null); reload(); }} />}
       <ErrorList errors={errors} />
+      {receipt && <TransferReceipt transfer={receipt} onClose={() => setReceipt(null)} />}
     </article>
   );
 }

@@ -137,7 +137,7 @@ function Form({ existing, wallets, beneficiaries }) {
       {options.length === 0 && (
         <p className="field-hint">
           No {form.destinationType === "wallet" ? "wallets" : "beneficiaries"} yet.{" "}
-          <Link to={form.destinationType === "wallet" ? "/wallets?new=1" : "/beneficiaries?new=1"}>Create one first</Link>
+          <Link to={form.destinationType === "wallet" ? "/wallets?new=1" : "/wallets?tab=beneficiaries&new=1"}>Create one first</Link>
         </p>
       )}
 

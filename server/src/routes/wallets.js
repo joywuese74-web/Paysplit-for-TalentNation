@@ -93,7 +93,27 @@ router.get("/:id", async (req, res) => {
 
   const result = await pool.query(`${WALLET_SELECT} AND w.id = $2 GROUP BY w.id, r.id`, [req.user.id, req.params.id]);
   if (result.rows.length === 0) return res.status(404).json({ errors: ["Wallet not found."] });
-  res.json(toWallet(result.rows[0]));
+
+  // The 3 totals on the wallet page, all worked out from the ledger and transfers (never stored)
+  const totals = (await pool.query(
+    `SELECT
+       COALESCE(SUM(l.amount_kobo) FILTER (WHERE e.type = 'wallet_allocation'), 0) AS allocated,
+       COALESCE(-SUM(l.amount_kobo) FILTER (WHERE e.type = 'wallet_to_salary'), 0) AS moved_back,
+       (SELECT COALESCE(SUM(t.amount_kobo), 0) FROM transfers t
+         WHERE t.wallet_id = $1 AND t.status = 'success') AS sent
+     FROM ledger_accounts a
+     JOIN ledger_lines l ON l.account_id = a.id
+     JOIN ledger_entries e ON e.id = l.entry_id
+     WHERE a.wallet_id = $1`,
+    [req.params.id]
+  )).rows[0];
+
+  res.json({
+    ...toWallet(result.rows[0]),
+    totalAllocatedKobo: Number(totals.allocated),
+    totalMovedBackKobo: Number(totals.moved_back),
+    totalSentKobo: Number(totals.sent),
+  });
 });
 
 // ---- PUT /api/wallets/:id: edit one of MY wallets

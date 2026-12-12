@@ -1,6 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../db/pool");
+const { nextExpectedDate } = require("../core/dates");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
@@ -24,7 +25,8 @@ const listErrors = (e) => e.issues.map((i) => i.message);
 // Hide all but the last 4 digits: 0123456789 becomes ******6789
 const mask = (accountNumber) => "******" + accountNumber.slice(-4);
 
-function toBeneficiary(row) {
+// payday = the user's expected salary day, used for "Next split" when the rule is active
+function toBeneficiary(row, payday) {
   return {
     id: row.id,
     name: row.name,
@@ -35,12 +37,20 @@ function toBeneficiary(row) {
     accountName: row.account_name,
     narration: row.narration,
     ruleId: row.rule_id,
+    rule: row.rule_id
+      ? { id: row.rule_id, name: row.rule_name, method: row.rule_method, value: Number(row.rule_value), status: row.rule_status }
+      : null,
+    nextSplitDate: row.rule_status === "active" ? nextExpectedDate(payday) : null,
+    totalSentKobo: Number(row.total_sent_kobo),
+    lastPaidAt: row.last_paid_at,
     createdAt: row.created_at,
   };
 }
 
 const BENEFICIARY_SELECT = `
-  SELECT b.*, r.id AS rule_id
+  SELECT b.*, r.id AS rule_id, r.name AS rule_name, r.method AS rule_method, r.value AS rule_value, r.status AS rule_status,
+         (SELECT COALESCE(SUM(t.amount_kobo), 0) FROM transfers t WHERE t.beneficiary_id = b.id AND t.status = 'success') AS total_sent_kobo,
+         (SELECT MAX(t.updated_at) FROM transfers t WHERE t.beneficiary_id = b.id AND t.status = 'success') AS last_paid_at
   FROM beneficiaries b
   LEFT JOIN split_rules r ON r.beneficiary_id = b.id AND r.deleted_at IS NULL
   WHERE b.user_id = $1 AND b.archived_at IS NULL`;
@@ -63,13 +73,13 @@ router.post("/", async (req, res) => {
     [req.user.id, id]
   );
   const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, id]);
-  res.status(201).json(toBeneficiary(result.rows[0]));
+  res.status(201).json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
 });
 
 // ---- GET /api/beneficiaries: list MY beneficiaries
 router.get("/", async (req, res) => {
   const result = await pool.query(`${BENEFICIARY_SELECT} ORDER BY b.created_at`, [req.user.id]);
-  res.json(result.rows.map(toBeneficiary));
+  res.json(result.rows.map((row) => toBeneficiary(row, req.user.expected_salary_day)));
 });
 
 // ---- GET /api/beneficiaries/:id: one of MY beneficiaries
@@ -77,7 +87,23 @@ router.get("/:id", async (req, res) => {
   if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Beneficiary not found."] });
   const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, req.params.id]);
   if (result.rows.length === 0) return res.status(404).json({ errors: ["Beneficiary not found."] });
-  res.json(toBeneficiary(result.rows[0]));
+  res.json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+});
+
+// ---- GET /api/beneficiaries/:id/account-number: the full number, only when the owner taps "Show"
+// (lists always show it masked; each reveal is written to the audit log)
+router.get("/:id/account-number", async (req, res) => {
+  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Beneficiary not found."] });
+  const result = await pool.query(
+    "SELECT account_number FROM beneficiaries WHERE id = $1 AND user_id = $2 AND archived_at IS NULL",
+    [req.params.id, req.user.id]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ errors: ["Beneficiary not found."] });
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.reveal', 'beneficiary', $2)",
+    [req.user.id, req.params.id]
+  );
+  res.json({ accountNumber: result.rows[0].account_number });
 });
 
 // ---- PUT /api/beneficiaries/:id: edit one of MY beneficiaries
@@ -100,7 +126,7 @@ router.put("/:id", async (req, res) => {
     [req.user.id, req.params.id]
   );
   const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, req.params.id]);
-  res.json(toBeneficiary(result.rows[0]));
+  res.json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
 });
 
 module.exports = router;

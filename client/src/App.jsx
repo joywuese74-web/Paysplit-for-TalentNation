@@ -5,7 +5,6 @@ import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Wallets from "./pages/Wallets";
 import WalletDetail from "./pages/WalletDetail";
-import Beneficiaries from "./pages/Beneficiaries";
 import BeneficiaryDetail from "./pages/BeneficiaryDetail";
 import Rules from "./pages/Rules";
 import RuleForm from "./pages/RuleForm";
@@ -25,7 +24,7 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/wallets" element={<Wallets />} />
         <Route path="/wallets/:id" element={<WalletDetail />} />
-        <Route path="/beneficiaries" element={<Beneficiaries />} />
+        <Route path="/beneficiaries" element={<Navigate to="/wallets?tab=beneficiaries" replace />} />
         <Route path="/beneficiaries/:id" element={<BeneficiaryDetail />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/rules/new" element={<RuleForm />} />

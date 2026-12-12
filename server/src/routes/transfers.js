@@ -59,10 +59,11 @@ function needId(req, res) {
   return true;
 }
 
-// GET /api/transfers?walletId=: my latest outgoing transfers
+// GET /api/transfers?walletId=// GET /api/transfers?walletId=: my latest outgoing transfersbeneficiaryId=: my latest outgoing transfers (both filters optional)
 router.get("/", handle(async (req, res) => {
   const walletId = idSchema.safeParse(req.query.walletId).success ? req.query.walletId : undefined;
-  res.json(await transfers.listTransfers(req.user, { walletId }));
+  const beneficiaryId = idSchema.safeParse(req.query.beneficiaryId).success ? req.query.beneficiaryId : undefined;
+  res.json(await transfers.listTransfers(req.user, { walletId, beneficiaryId }));
 }));
 
 // POST /api/transfers/check-account { bankCode, bankName, accountNumber }: whose account is this?
