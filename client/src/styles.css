@@ -653,3 +653,12 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .lp-card.right .lp-card-top { flex-direction: row-reverse; width: 100%; }
 .lp-card.right .lp-card-top small { margin-left: 0; margin-right: auto; }
 .lp-glow { -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); mask-image: linear-gradient(to bottom, #000 75%, transparent); }
+
+/* The first screen fits the window exactly, with the cards peeking up from the bottom edge (Figma) */
+.lp-hero { min-height: calc(100vh - 86px); min-height: calc(100svh - 86px); display: flex; flex-direction: column; padding: clamp(20px, 6vh, 70px) 5vw 0; overflow: hidden; }
+.lp-hero h1 { font-size: clamp(38px, min(6.4vw, 9.5vh), 92px); margin-bottom: clamp(12px, 2.4vh, 22px); }
+.lp-hero > p { margin-bottom: clamp(16px, 3.4vh, 30px); }
+.lp-cards { width: 100%; height: clamp(160px, 34vh, 320px); margin: clamp(24px, 6vh, 70px) auto 0; margin-top: auto; padding-top: clamp(24px, 5vh, 60px); box-sizing: content-box; }
+.lp-card { bottom: auto; top: calc(clamp(24px, 5vh, 60px) + 40px); }
+.lp-card.main { top: clamp(24px, 5vh, 60px); bottom: auto; }
+@media (max-width: 900px) { .lp-cards { height: clamp(150px, 26vh, 220px); } }
