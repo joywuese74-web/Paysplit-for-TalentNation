@@ -9,15 +9,7 @@ import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
-
-function PhoneIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="20" rx="3" />
-      <path d="M10.5 18.5h3" strokeLinecap="round" />
-    </svg>
-  );
-}
+const THEME_KEY = "paysplit_landing_theme";
 
 function Arrow() {
   return (
@@ -27,6 +19,77 @@ function Arrow() {
   );
 }
 
+function SunIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+    </svg>
+  );
+}
+
+// The light/dark choice is remembered on this browser (localStorage can be blocked, so it's wrapped)
+function savedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+// The fanned cards under the headline (Figma). They show what PaySplit really gives you:
+// a salary ACCOUNT and wallets. PaySplit doesn't issue bank cards, so there's no card number.
+function HeroCards() {
+  return (
+    <div className="lp-cards" aria-hidden="true">
+      <div className="lp-card side left">
+        <div className="lp-card-top"><Logo size={22} color="#fff" /><span>Paysplit</span><small>Wallet</small></div>
+        <small className="lp-card-label">Savings</small>
+        <strong className="lp-card-amount">₦90,000</strong>
+        <small>20% of every salary</small>
+      </div>
+      <div className="lp-card side right">
+        <div className="lp-card-top"><Logo size={22} color="#fff" /><span>Paysplit</span><small>Wallet</small></div>
+        <small className="lp-card-label">Rent</small>
+        <strong className="lp-card-amount">₦135,000</strong>
+        <small>30% of every salary</small>
+      </div>
+      <div className="lp-card main">
+        <div className="lp-card-top"><Logo size={26} /><span>Paysplit</span><small>Salary account</small></div>
+        <small className="lp-card-label">Account Number</small>
+        <strong className="lp-card-number">4006 8176 19</strong>
+        <div className="lp-card-foot">
+          <span><small>Account name</small>ADA OBI</span>
+          <span><small>Bank</small>Wema Bank</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STEPS = [
+  ["Get verified", "Confirm your identity with your BVN or NIN and a quick selfie. You get a dedicated salary account in minutes."],
+  ["Set your rules", "Decide where your salary goes: fixed amounts or percentages to wallets and the people you pay, in priority order."],
+  ["Get paid, split automatically", "The moment your salary is confirmed, PaySplit shares it out by your rules and records every naira."],
+];
+
+const FEATURES = [
+  ["Dedicated salary account", "Give your employer one account number. Everything that lands there is split for you."],
+  ["Rules with priorities", "Rent first, then savings, then family. If money runs short, lower priorities wait; nothing is half-paid."],
+  ["Wallets with goals", "Put money aside for rent, emergencies or travel, and watch each goal fill up every payday."],
+  ["Pay the people you support", "Send to any Nigerian bank account. The bank confirms the name before anything is saved."],
+  ["Every naira accounted for", "A double-entry ledger means every movement balances, with a receipt for each transfer."],
+  ["Always in control", "Pause a rule, move money back to your salary account or send from a wallet whenever you need."],
+];
+
 export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -34,6 +97,7 @@ export default function Landing() {
   const mode = params.get("auth");   // signup | verify | login | forgot | welcome | null
   const [pendingEmail, setPendingEmail] = useState(() => sessionStorage.getItem(PENDING_KEY) || "");
   const [forgotEmail, setForgotEmail] = useState("");   // carried from the login pop-up to "Forgot password"
+  const [theme, setTheme] = useState(savedTheme);
 
   const open = (m) => setParams(m ? { auth: m } : {});
   const close = () => open(null);
@@ -42,56 +106,97 @@ export default function Landing() {
     setPendingEmail(email);
   };
 
-  return (
-    <div className="landing">
-      {/* The first screen: nav + headline over the laptop scene (matches the Figma) */}
-      <div className="landing-top">
-        <header className="nav">
-          <a href="/" className="brand"><Logo /> <span>Paysplit</span></a>
-          <nav aria-label="Main" className="nav-links">
-            <a href="#about">About PaySplit</a>
-            <a href="#about">Blog</a>
-            <a href="#contact">Contact</a>
-          </nav>
-          <div className="nav-actions">
-            {user ? (
-              <button className="btn-primary" onClick={() => navigate("/dashboard")}>Go to Dashboard <Arrow /></button>
-            ) : (
-              <>
-                <button className="nav-login" onClick={() => open("login")}>Login <Arrow /></button>
-                <button className="btn-primary" onClick={() => open("signup")}>Get Started <Arrow /></button>
-              </>
-            )}
-          </div>
-        </header>
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* not saved; still switches for now */ }
+  }
 
-        <section className="hero">
-          <h1>
-            <span>We automate</span> <span>salary partitions</span> <span>that ignite</span> <span>financial clarity.</span>
-          </h1>
-          {/* The mobile apps don't exist yet, so these are labels, not links */}
-          <div className="store-badges" aria-label="Mobile apps coming soon">
-            <span className="store-badge"><PhoneIcon /><span><small>Coming soon on the</small>App Store</span></span>
-            <span className="store-badge"><PhoneIcon /><span><small>Coming soon on</small>Google Play</span></span>
-          </div>
-          <p className="sr-only">Illustration: the PaySplit dashboard open on a laptop.</p>
-        </section>
-      </div>
+  const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
+
+  return (
+    <div className="lp" data-theme={theme}>
+      <div className="lp-glow" aria-hidden="true" />
+
+      <header className="lp-nav">
+        <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
+        <nav aria-label="Main" className="lp-links">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#security">Security</a>
+        </nav>
+        <div className="lp-actions">
+          <button type="button" className="lp-theme" onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
+          {user ? (
+            <button type="button" className="lp-btn" onClick={() => navigate("/dashboard")}>Go to Dashboard <Arrow /></button>
+          ) : (
+            <button type="button" className="lp-btn" onClick={() => open("signup")}>Get Started <Arrow /></button>
+          )}
+        </div>
+      </header>
 
       <main>
-        <section id="about" className="about">
-          <h2>How PaySplit works</h2>
-          <ol className="how-steps">
-            <li><strong>Get your salary account.</strong> Verify your identity and receive a dedicated account for your employer.</li>
-            <li><strong>Set your rules.</strong> Send fixed amounts or percentages to wallets and the people you support, in priority order.</li>
-            <li><strong>Relax on payday.</strong> When your salary is confirmed, PaySplit splits it and records every naira.</li>
+        <section className="lp-hero">
+          <h1>Manage Your Finances<br />Easier Than Ever</h1>
+          <p>Get a dedicated salary account. The moment your salary lands, PaySplit shares it into your wallets and bills automatically, by your rules.</p>
+          <div className="lp-hero-actions">
+            <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
+            {!user && <button type="button" className="lp-link" onClick={() => open("login")}>Login <Arrow /></button>}
+          </div>
+          <HeroCards />
+        </section>
+
+        <section id="how" className="lp-section">
+          <p className="lp-eyebrow">How it works</p>
+          <h2>Three steps to a calmer payday</h2>
+          <ol className="lp-steps">
+            {STEPS.map(([title, text], i) => (
+              <li key={title}>
+                <span className="lp-step-num">{i + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
           </ol>
         </section>
 
-        <footer id="contact" className="landing-footer">
-          <p>© {new Date().getFullYear()} PaySplit · Built for the Talent Nation Build Practical · Sandbox only: no real money moves.</p>
-        </footer>
+        <section id="features" className="lp-section">
+          <p className="lp-eyebrow">Features</p>
+          <h2>Everything your salary needs</h2>
+          <ul className="lp-features">
+            {FEATURES.map(([title, text]) => (
+              <li key={title}><h3>{title}</h3><p>{text}</p></li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="security" className="lp-section lp-security">
+          <div>
+            <p className="lp-eyebrow">Security</p>
+            <h2>Built with care for your money</h2>
+            <p>PaySplit runs on regulated partners for identity checks and payments. This build uses their sandbox, so no real money moves.</p>
+          </div>
+          <ul className="lp-checks">
+            <li>We keep only the last 4 digits of your BVN or NIN</li>
+            <li>Payment messages are checked with a digital signature before we act on them</li>
+            <li>Account numbers are masked unless you choose to show them</li>
+            <li>Every action on your money is written to an audit log</li>
+          </ul>
+        </section>
+
+        <section className="lp-cta">
+          <h2>Ready for your next payday?</h2>
+          <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Create your account"} <Arrow /></button>
+        </section>
       </main>
+
+      <footer className="lp-footer">
+        <a href="/" className="lp-brand small"><Logo size={20} /> <span>Paysplit</span></a>
+        <p>© {new Date().getFullYear()} PaySplit · Built for the Talent Nation Build Practical · Sandbox only: no real money moves.</p>
+      </footer>
 
       {mode === "signup" && (
         <SignupModal
