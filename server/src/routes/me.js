@@ -7,7 +7,35 @@ const { nextExpectedDate } = require("../core/dates");
 const router = express.Router();
 router.use(requireAuth);
 
-function toMe(u) {
+// Everything the app needs to know about me, including my salary account and onboarding progress.
+async function toMe(u) {
+  const account = (await pool.query(
+    "SELECT account_number, account_name, bank_name, status FROM salary_accounts WHERE user_id = $1", [u.id]
+  )).rows[0];
+  const counts = (await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM wallets WHERE user_id = $1 AND archived_at IS NULL) AS wallets,
+       (SELECT COUNT(*) FROM beneficiaries WHERE user_id = $1 AND archived_at IS NULL) AS beneficiaries,
+       (SELECT COUNT(*) FROM split_rules WHERE user_id = $1 AND status = 'active' AND deleted_at IS NULL) AS active_rules`,
+    [u.id]
+  )).rows[0];
+
+  // Onboarding = 3 steps (Figma "Complete your account setup"):
+  //   1. sign up (always done once you're here)   2. KYC approved
+  //   3. setup checklist: salary day set + a wallet + an active rule (a beneficiary is optional)
+  const checklist = {
+    income: Boolean(u.expected_salary_day),
+    wallet: Number(counts.wallets) > 0,
+    beneficiary: Number(counts.beneficiaries) > 0,
+    rule: Number(counts.active_rules) > 0,
+  };
+  const steps = {
+    signup: "done",
+    kyc: u.kyc_status === "approved" ? "done" : u.kyc_status === "in_review" ? "in_review" : "todo",
+    checklist: checklist.income && checklist.wallet && checklist.rule ? "done" : "todo",
+  };
+  const doneCount = Object.values(steps).filter((s) => s === "done").length;
+
   return {
     id: u.id,
     firstName: u.first_name,
@@ -17,13 +45,18 @@ function toMe(u) {
     country: u.country,
     role: u.role,
     kycStatus: u.kyc_status,
+    memberSince: u.created_at,
     expectedSalaryDay: u.expected_salary_day,
     nextExpectedSalaryDate: nextExpectedDate(u.expected_salary_day),
+    salaryAccount: account
+      ? { accountNumber: account.account_number, accountName: account.account_name, bankName: account.bank_name, status: account.status }
+      : null,
+    onboarding: { steps, checklist, percent: Math.round((doneCount * 100) / 3), complete: doneCount === 3 },
   };
 }
 
 // GET /api/me: "who am I?"
-router.get("/", (req, res) => res.json(toMe(req.user)));
+router.get("/", async (req, res) => res.json(await toMe(req.user)));
 
 // Nigerian mobile numbers: 080..., 081..., 070..., 090..., 091... (11 digits) or +234 followed by 10 digits
 const NIGERIAN_PHONE = /^(\+234|0)[789][01]\d{8}$/;
@@ -52,7 +85,7 @@ router.put("/profile", async (req, res) => {
     "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.update', 'profile', $1)",
     [req.user.id]
   );
-  res.json(toMe(updated.rows[0]));
+  res.json(await toMe(updated.rows[0]));
 });
 
 module.exports = router;

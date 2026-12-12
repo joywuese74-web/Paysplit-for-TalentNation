@@ -86,6 +86,10 @@ router.get("/", async (req, res) => {
     kycStatus: req.user.kyc_status,
     expectedSalaryDay: req.user.expected_salary_day,
     nextExpectedSalaryDate: nextExpectedDate(req.user.expected_salary_day),   // an ESTIMATE, not a confirmation
+    // "Expected Next Split Run": the next payday, but only if there are active rules to run
+    nextSplitRunDate: Number(rules.active) > 0 ? nextExpectedDate(req.user.expected_salary_day) : null,
+    // "Fund Status": ready when there is an active salary account AND at least one active rule
+    fundStatus: salaryAccount?.status === "active" && Number(rules.active) > 0 ? "ready" : "unavailable",
     salaryStatusThisMonth: thisMonth > 0 ? "received" : "awaited",
     setupPrompts,
   });

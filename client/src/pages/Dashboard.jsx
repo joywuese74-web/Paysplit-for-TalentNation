@@ -5,6 +5,10 @@ import { useAuth } from "../AuthContext";
 import { useApi } from "../hooks/useApi";
 import { naira, shortDate, calendarDate, greeting, longToday, maskAccount, typeLabel } from "../format";
 import StatusPill from "../components/StatusPill";
+import Popover from "../components/Popover";
+import OnboardingPanel from "../components/OnboardingPanel";
+import { EyeIcon, EyeOffIcon, ChevronRight, BellIcon, IdCardIcon } from "../components/Icons";
+import { openPanel } from "../panels";
 
 const CATEGORY_COLOURS = {
   Savings: "#16a34a", Emergency: "#ea580c", Rent: "#0b9cf5", Bills: "#9333ea",
@@ -21,55 +25,67 @@ function ErrorBox({ error, onRetry }) {
 }
 
 // ---- The four cards across the top
-function SummaryCards({ d, hidden, onToggleHidden }) {
+function SummaryCards({ d, hidden, onToggleHidden, firstName }) {
   const money = (kobo) => (hidden ? "₦ ••••••" : naira(kobo));
   const percentOfSalary = d.salaryReceivedThisMonthKobo > 0
     ? Math.round((d.allocatedThisMonthKobo * 100) / d.salaryReceivedThisMonthKobo)
     : null;
+  const account = d.salaryAccount?.status === "active" ? d.salaryAccount : null;
 
   return (
     <section className="cards" aria-label="Summary">
-      <article className="card">
-        <div className="card-head">
-          <h2>Salary Account Balance</h2>
-          <button type="button" className="icon-btn" onClick={onToggleHidden} aria-pressed={hidden}
-            aria-label={hidden ? "Show balances" : "Hide balances"}>{hidden ? "Show" : "Hide"}</button>
-        </div>
-        <p className="big">{money(d.salaryBalanceKobo)}</p>
+      <article className="card balance-card">
+        <h2>Salary Account Balance</h2>
+        <p className="big with-eye">
+          {money(d.salaryBalanceKobo)}
+          <button type="button" className="eye-btn" onClick={onToggleHidden} aria-pressed={hidden}
+            aria-label={hidden ? "Show balances" : "Hide balances"}>
+            {hidden ? <EyeOffIcon /> : <EyeIcon />}
+          </button>
+        </p>
         <p className="muted small">
-          {d.salaryAccount
-            ? `${maskAccount(d.salaryAccount.accountNumber)} · ${d.salaryAccount.bankName}`
-            : "Salary account not set up yet"}
+          {account ? (
+            <>{maskAccount(account.accountNumber)} {account.accountName || firstName} ·{" "}
+              <button type="button" className="link" onClick={() => openPanel("profile")}>View Account Details</button></>
+          ) : (
+            <>No salary account yet · <Link to="/kyc">Complete onboarding</Link></>
+          )}
         </p>
       </article>
 
-      <article className="card">
-        <h2>Split Allocation</h2>
+      <Link to="/rules" className="card card-link">
+        <h2>Split Allocation <ChevronRight /></h2>
         <p className="big">{money(d.allocatedThisMonthKobo)}</p>
         <p className="muted small">
-          {d.activeRules} active rule{d.activeRules === 1 ? "" : "s"}
-          {percentOfSalary !== null && <> · <span className="good">{percentOfSalary}% of salary</span></>}
+          {d.activeRules > 0 ? `${d.activeRules} split rule${d.activeRules === 1 ? "" : "s"} running` : "No set rule"}
+          {percentOfSalary !== null && <> · <span className="good">↑ {percentOfSalary}% of Salary</span></>}
         </p>
         {d.pendingThisMonthKobo > 0 && <p className="muted small">{naira(d.pendingThisMonthKobo)} pending</p>}
-      </article>
+      </Link>
 
-      <article className="card">
-        <h2>Total in Wallets</h2>
+      <Link to="/wallets" className="card card-link">
+        <h2>Total in Wallets <ChevronRight /></h2>
         <p className="big">{money(d.walletsTotalKobo)}</p>
-        <p className="muted small">{d.walletsCount} active wallet{d.walletsCount === 1 ? "" : "s"}</p>
-      </article>
-
-      <article className="card">
-        <h2>Expected Next Salary</h2>
-        <p className="big">{calendarDate(d.nextExpectedSalaryDate) || "Not set"}</p>
         <p className="muted small">
-          This month:{" "}
-          {d.salaryStatusThisMonth === "received"
-            ? <span className="good">Salary received</span>
-            : <span className="bad">Salary awaited</span>}
+          {d.walletsCount > 0 ? `${d.walletsCount} active wallet${d.walletsCount === 1 ? "" : "s"}` : "No wallet created"}
         </p>
-        <p className="muted tiny">The expected date is an estimate; splits only run after salary is confirmed.</p>
-      </article>
+      </Link>
+
+      <Link to="/rules" className="card card-link">
+        <h2>Expected Next Split Run <ChevronRight /></h2>
+        <p className="big">{calendarDate(d.nextSplitRunDate) || "-"}</p>
+        <p className="muted small fund-status">
+          Fund Status:{" "}
+          <span className={`pill ${d.fundStatus === "ready" ? "pill-success" : "pill-failed"}`}>
+            {d.fundStatus === "ready" ? "Ready" : "Unavailable"}
+          </span>
+        </p>
+        <p className="muted tiny">
+          {d.nextSplitRunDate
+            ? "An estimate from your payday; splits only run after salary is confirmed."
+            : "Set your payday and activate a rule to see this."}
+        </p>
+      </Link>
     </section>
   );
 }
@@ -253,39 +269,90 @@ function WalletsPanel() {
   );
 }
 
+// ---- Dark banner across the top (Figma): greeting, date, notification card, Export + Create Wallet
+function Hero({ firstName, kycApproved, onExport, onCreateWallet }) {
+  const { data } = useApi("/api/notifications");
+  const [index, setIndex] = useState(0);
+  const items = (data?.items || []).slice(0, 3);
+  // A new user with no notifications yet gets the welcome message from the design
+  const cards = items.length > 0 ? items : [{
+    id: "welcome",
+    title: "Welcome to Paysplit",
+    body: kycApproved
+      ? "Your next step is to set up your wallets and split rules."
+      : "Your next step is to complete onboarding so we can open your salary account.",
+  }];
+  const current = cards[Math.min(index, cards.length - 1)];
+
+  return (
+    <section className="hero-banner">
+      <div className="hero-text">
+        <h1>{greeting()}, {firstName}!</h1>
+        <p>{longToday()}</p>
+      </div>
+
+      <div className="notif-card" aria-live="polite">
+        <div className="notif-card-head">
+          <span><BellIcon width={14} height={14} /> Notification</span>
+          <button type="button" className="link-light" onClick={() => openPanel("notifications")}>View ›</button>
+        </div>
+        <p className="notif-card-text"><strong>{current.title}.</strong> {current.body}</p>
+        {cards.length > 1 && (
+          <div className="notif-dots" role="group" aria-label="Choose notification">
+            {cards.map((c, i) => (
+              <button key={c.id} type="button" aria-label={`Notification ${i + 1}`} aria-pressed={i === index} onClick={() => setIndex(i)} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="hero-actions">
+        <button type="button" className="btn-glass" onClick={onExport}>Export</button>
+        <button type="button" className="btn-primary" onClick={onCreateWallet}>+ Create Wallet</button>
+      </div>
+    </section>
+  );
+}
+
+// ---- "Complete Onboarding" banner (Figma), shown until all 3 onboarding steps are done
+function OnboardingBanner({ onboarding, onOpen }) {
+  if (onboarding.complete) return null;
+  return (
+    <section className="onboard-banner" aria-label="Complete onboarding">
+      <span className="onboard-icon" aria-hidden="true"><IdCardIcon /></span>
+      <div>
+        <strong>Complete <span className="blue">Onboarding</span></strong>
+        <p className="muted small">Verify your account to unlock splitting and get a dedicated account number.</p>
+      </div>
+      <button type="button" className="btn-primary" onClick={onOpen}>Complete Onboarding →</button>
+    </section>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [hidden, setHidden] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const { data: d, error, loading, reload } = useApi("/api/dashboard");
 
   return (
     <div className="dashboard">
-      <div className="page-head">
-        <div>
-          <h1>{greeting()}, {user.firstName}!</h1>
-          <p className="muted">{longToday()}</p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn-outline" onClick={() => navigate("/transactions")}>Export</button>
-          <button type="button" className="btn-primary" onClick={() => navigate("/wallets?new=1")}>+ Create Wallet</button>
-        </div>
-      </div>
+      <Hero
+        firstName={user.firstName}
+        kycApproved={user.kycStatus === "approved"}
+        onExport={() => navigate("/transactions")}
+        onCreateWallet={() => navigate("/wallets?new=1")}
+      />
+
+      {user.onboarding && <OnboardingBanner onboarding={user.onboarding} onOpen={() => setOnboardingOpen(true)} />}
 
       {loading && <p className="page-loading">Loading your dashboard…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
 
       {d && (
         <>
-          {d.setupPrompts.length > 0 && (
-            <section className="setup" aria-label="Finish setting up">
-              <strong>Finish setting up</strong>
-              <ul>{d.setupPrompts.map((p) => <li key={p}>{p}</li>)}</ul>
-              {d.kycStatus !== "approved" && <Link to="/kyc" className="btn-primary">Verify identity</Link>}
-            </section>
-          )}
-
-          <SummaryCards d={d} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} />
+          <SummaryCards d={d} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} firstName={user.firstName} />
 
           <div className="grid-2">
             <CashFlowChart d={d} />
@@ -297,6 +364,16 @@ export default function Dashboard() {
             <WalletsPanel />
           </div>
         </>
+      )}
+
+      {onboardingOpen && (
+        <Popover label="Complete onboarding" onClose={() => setOnboardingOpen(false)}>
+          <OnboardingPanel
+            onboarding={user.onboarding}
+            onClose={() => setOnboardingOpen(false)}
+            onStartChecklist={() => navigate("/rules")}
+          />
+        </Popover>
       )}
     </div>
   );

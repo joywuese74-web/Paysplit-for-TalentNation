@@ -1,17 +1,37 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import { useApi } from "../hooks/useApi";
 import Logo from "./Logo";
+import Popover from "./Popover";
+import ProfileCard from "./ProfileCard";
+import SignOutConfirm from "./SignOutConfirm";
+import NotificationsPanel from "./NotificationsPanel";
+import { BellIcon, SearchIcon } from "./Icons";
 
-// The frame around every logged-in page: top bar with tabs, user menu, then the page itself
+// The frame around every logged-in page (Figma top bar): logo, tabs, search, bell, photo + name
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [panel, setPanel] = useState(null);   // "profile" | "signout" | "notifications" | null
+  const notifications = useApi("/api/notifications");
   const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
+  const unread = notifications.data?.unreadCount || 0;
 
-  function handleLogout() {
+  // Other screens can open a panel with openPanel(...) from panels.js
+  useEffect(() => {
+    const open = (e) => setPanel(e.detail);
+    window.addEventListener("paysplit:open-panel", open);
+    return () => window.removeEventListener("paysplit:open-panel", open);
+  }, []);
+
+  function signOut() {
+    setPanel(null);
     logout();
     navigate("/");
   }
+
+  const close = () => setPanel(null);
 
   return (
     <div className="app">
@@ -26,14 +46,41 @@ export default function AppLayout() {
           {user.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <div className="user-menu">
-          <span className="avatar" aria-hidden="true">{initials}</span>
-          <span className="user-name">{user.firstName}</span>
-          <button type="button" className="btn-ghost" onClick={handleLogout}>Log out</button>
+          <button type="button" className="round-btn" onClick={() => navigate("/transactions")} aria-label="Search transactions">
+            <SearchIcon />
+          </button>
+          <button type="button" className="round-btn" onClick={() => { notifications.reload(); setPanel("notifications"); }}
+            aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+            <BellIcon />
+            {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
+          </button>
+          <button type="button" className="user-chip" onClick={() => setPanel("profile")} aria-haspopup="dialog">
+            <span className="avatar" aria-hidden="true">{initials}</span>
+            <span className="user-name">{user.firstName}</span>
+          </button>
         </div>
       </header>
+
       <main className="page">
         <Outlet />
       </main>
+
+      {panel === "profile" && (
+        <Popover label="Your account" onClose={close}>
+          <ProfileCard user={user} onClose={close} onSignOut={() => setPanel("signout")}
+            onViewProfile={() => { close(); navigate("/profile"); }} />
+        </Popover>
+      )}
+      {panel === "signout" && (
+        <Popover label="Sign out" onClose={close}>
+          <SignOutConfirm onCancel={close} onConfirm={signOut} />
+        </Popover>
+      )}
+      {panel === "notifications" && (
+        <Popover label="Notifications" onClose={close} wide>
+          <NotificationsPanel data={notifications.data} onClose={close} onChanged={notifications.reload} />
+        </Popover>
+      )}
     </div>
   );
 }

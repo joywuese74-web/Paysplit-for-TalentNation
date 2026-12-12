@@ -14,6 +14,7 @@ const kycRoutes = require("./routes/kyc");
 const webhookRoutes = require("./routes/webhooks");
 const adminRoutes = require("./routes/admin");
 const transferRoutes = require("./routes/transfers");
+const notificationRoutes = require("./routes/notifications");
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use("/api/transactions", transactionRoutes);     // transaction history (pro
 app.use("/api/dashboard", dashboardRoutes);          // dashboard summary (protected)
 app.use("/api/kyc", kycRoutes);                      // identity verification + salary account (protected)
 app.use("/api/transfers", transferRoutes);           // send money out (protected)
+app.use("/api/notifications", notificationRoutes);   // in-app notifications (protected)
 app.use("/api/admin", adminRoutes);                  // admin tools (admins only)
 
 // Unknown address

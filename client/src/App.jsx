@@ -13,6 +13,7 @@ import SplitDetail from "./pages/SplitDetail";
 import Transactions from "./pages/Transactions";
 import Kyc from "./pages/Kyc";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/kyc" element={<Kyc />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/profile" element={<Profile />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
