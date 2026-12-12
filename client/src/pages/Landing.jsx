@@ -36,6 +36,14 @@ function MoonIcon() {
   );
 }
 
+function WavesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="lp-waves">
+      <path d="M8.5 8.5a5 5 0 0 1 0 7M12 6a8.5 8.5 0 0 1 0 12M15.5 3.5a12 12 0 0 1 0 17" />
+    </svg>
+  );
+}
+
 // The light/dark choice is remembered on this browser (localStorage can be blocked, so it's wrapped)
 function savedTheme() {
   try {
@@ -45,30 +53,24 @@ function savedTheme() {
   }
 }
 
-// The fanned cards under the headline (Figma). They show what PaySplit really gives you:
-// a salary ACCOUNT and wallets. PaySplit doesn't issue bank cards, so there's no card number.
+// The three cards along the bottom of the first screen (positions measured from the Figma).
+// They show what PaySplit really gives you: a salary ACCOUNT and wallets (no bank card number).
 function HeroCards() {
   return (
     <div className="lp-cards" aria-hidden="true">
       <div className="lp-card side left">
-        <div className="lp-card-top"><Logo size={22} color="#fff" /><span>Paysplit</span><small>Wallet</small></div>
-        <small className="lp-card-label">Savings</small>
-        <strong className="lp-card-amount">₦90,000</strong>
-        <small>20% of every salary</small>
+        <div className="lp-card-top"><Logo color="#fff" /><span>Paysplit</span></div>
+        <div className="lp-card-body"><small>Savings wallet</small><strong>₦90,000</strong></div>
       </div>
       <div className="lp-card side right">
-        <div className="lp-card-top"><Logo size={22} color="#fff" /><span>Paysplit</span><small>Wallet</small></div>
-        <small className="lp-card-label">Rent</small>
-        <strong className="lp-card-amount">₦135,000</strong>
-        <small>30% of every salary</small>
+        <div className="lp-card-top"><span className="spacer" /><WavesIcon /></div>
+        <div className="lp-card-body"><small>Rent wallet</small><strong>₦135,000</strong></div>
       </div>
       <div className="lp-card main">
-        <div className="lp-card-top"><Logo size={26} /><span>Paysplit</span><small>Salary account</small></div>
-        <small className="lp-card-label">Account Number</small>
-        <strong className="lp-card-number">4006 8176 19</strong>
-        <div className="lp-card-foot">
-          <span><small>Account name</small>ADA OBI</span>
-          <span><small>Bank</small>Wema Bank</span>
+        <div className="lp-card-top"><Logo color="#0b0f19" /><span>Paysplit</span><WavesIcon /></div>
+        <div className="lp-card-body">
+          <small>Salary Account Number</small>
+          <strong className="lp-card-number">4006 8176 19</strong>
         </div>
       </div>
     </div>
@@ -116,39 +118,45 @@ export default function Landing() {
 
   return (
     <div className="lp" data-theme={theme}>
-      <div className="lp-glow" aria-hidden="true" />
+      {/* FIRST SCREEN: laid out exactly like the Figma frame. Everything inside .lp-stage is placed
+          in % of the stage, and the stage keeps the Figma's shape, so it looks the same on any laptop. */}
+      <div className="lp-first">
+        <div className="lp-stage">
+          <div className="lp-glow blue" aria-hidden="true" />
+          <div className="lp-glow dark" aria-hidden="true" />
+          <div className="lp-glow sheen" aria-hidden="true" />
 
-      <header className="lp-nav">
-        <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
-        <nav aria-label="Main" className="lp-links">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#security">Security</a>
-        </nav>
-        <div className="lp-actions">
-          <button type="button" className="lp-theme" onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
-            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-          </button>
-          {user ? (
-            <button type="button" className="lp-btn" onClick={() => navigate("/dashboard")}>Go to Dashboard <Arrow /></button>
-          ) : (
-            <button type="button" className="lp-btn" onClick={() => open("signup")}>Get Started <Arrow /></button>
-          )}
+          <header className="lp-nav">
+            <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
+            <nav aria-label="Main" className="lp-links">
+              <a href="/" aria-current="page">Home</a>
+              <a href="#how">How it works</a>
+              <a href="#features">Features</a>
+              <a href="#security">Security</a>
+            </nav>
+            <div className="lp-actions">
+              <button type="button" className="lp-theme" onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+                {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+              </button>
+              <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Dashboard" : "Get Started"} <Arrow /></button>
+            </div>
+          </header>
+
+          <section className="lp-hero">
+            <h1>Manage Your Finances<br />Easier Than Ever</h1>
+            <p>Get a dedicated salary account. The moment your salary lands, PaySplit shares it into your wallets and bills automatically, by your rules.</p>
+            <div className="lp-hero-actions">
+              <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
+              {!user && <button type="button" className="lp-link" onClick={() => open("login")}>Login <Arrow /></button>}
+            </div>
+          </section>
+
+          <HeroCards />
         </div>
-      </header>
+      </div>
 
       <main>
-        <section className="lp-hero">
-          <h1>Manage Your Finances<br />Easier Than Ever</h1>
-          <p>Get a dedicated salary account. The moment your salary lands, PaySplit shares it into your wallets and bills automatically, by your rules.</p>
-          <div className="lp-hero-actions">
-            <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
-            {!user && <button type="button" className="lp-link" onClick={() => open("login")}>Login <Arrow /></button>}
-          </div>
-          <HeroCards />
-        </section>
-
         <section id="how" className="lp-section">
           <p className="lp-eyebrow">How it works</p>
           <h2>Three steps to a calmer payday</h2>
