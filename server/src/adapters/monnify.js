@@ -39,7 +39,9 @@ async function send(path, { method = "GET", body, auth }) {
     throw new ProviderError("monnify", `unreachable (${err.message})`);
   }
   if (res.status >= 500) throw new ProviderError("monnify", `HTTP ${res.status}`);
-  return res.json().catch(() => ({ requestSuccessful: false, responseMessage: `HTTP ${res.status}` }));
+  const reply = await res.json().catch(() => ({ requestSuccessful: false, responseMessage: `HTTP ${res.status}` }));
+  if (res.status === 404 && !reply.responseCode) reply.notFound = true;   // the address itself doesn't exist
+  return reply;
 }
 
 function firstAccount(body) {
@@ -128,13 +130,19 @@ async function authHeader() {
   return `Bearer ${await getToken()}`;
 }
 
-// Name check: whose account is this? Returns { accountName } or null if the bank says it doesn't exist
+// Name check ("name enquiry"): whose account is this? Returns { accountName } or null if the bank says it doesn't exist.
+// Monnify moved this to v2; we fall back to the old v1 address only if v2 isn't there.
 async function validateAccount(bankCode, accountNumber) {
-  const data = await send(
-    `/api/v1/disbursements/account/validate?accountNumber=${encodeURIComponent(accountNumber)}&bankCode=${encodeURIComponent(bankCode)}`,
-    { auth: await authHeader() }
-  );
-  if (!data.requestSuccessful || !data.responseBody?.accountName) return null;
+  const query = `accountNumber=${encodeURIComponent(accountNumber)}&bankCode=${encodeURIComponent(bankCode)}`;
+  const auth = await authHeader();
+  let data = await send(`/api/v2/disbursements/account/validate?${query}`, { auth });
+  if (data.notFound) data = await send(`/api/v1/disbursements/account/validate?${query}`, { auth });
+
+  if (!data.requestSuccessful || !data.responseBody?.accountName) {
+    // Logged so we can see Monnify's exact reason in Render's logs
+    console.error(`Name enquiry ${bankCode}/${accountNumber.slice(-4)}: ${data.responseMessage || "no account name returned"}`);
+    return null;
+  }
   return { accountName: data.responseBody.accountName };
 }
 

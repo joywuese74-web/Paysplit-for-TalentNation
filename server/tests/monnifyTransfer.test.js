@@ -62,3 +62,22 @@ test("a transfer request includes the receiving account's name (Monnify requires
     global.fetch = realFetch;
   }
 });
+
+test("name enquiry uses Monnify's v2 address and returns the account name", async () => {
+  process.env.MONNIFY_API_KEY = "k";
+  process.env.MONNIFY_SECRET = "s";
+  const realFetch = global.fetch;
+  const called = [];
+  global.fetch = async (url) => {
+    called.push(url);
+    const reply = (status, body) => ({ status, json: async () => body });
+    if (url.endsWith("/api/v1/auth/login")) return reply(200, { requestSuccessful: true, responseBody: { accessToken: "t", expiresIn: 3600 } });
+    return reply(200, { requestSuccessful: true, responseBody: { accountName: "MUM ADAEZE" } });
+  };
+  try {
+    assert.deepStrictEqual(await monnify.validateAccount("058", "0111946768"), { accountName: "MUM ADAEZE" });
+    assert.ok(called.some((u) => u.includes("/api/v2/disbursements/account/validate")));
+  } finally {
+    global.fetch = realFetch;
+  }
+});
