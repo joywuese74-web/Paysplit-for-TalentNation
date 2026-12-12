@@ -9,6 +9,9 @@ function readSession() {
   return raw ? JSON.parse(raw) : null;
 }
 
+// Was "Remember me" ticked at login? (the session lives in localStorage)
+export const isRemembered = () => localStorage.getItem(KEY) !== null;
+
 export function hasSession() {
   return readSession() !== null;
 }

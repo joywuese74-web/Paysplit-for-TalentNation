@@ -271,7 +271,7 @@ function WalletsPanel() {
 }
 
 // ---- Dark banner across the top (Figma): greeting, date, notification card, Export + Create Wallet
-function Hero({ firstName, kycApproved, onExport, onCreateWallet }) {
+function Hero({ firstName, kycApproved, showAlerts, onExport, onCreateWallet }) {
   const { data } = useApi("/api/notifications");
   const [index, setIndex] = useState(0);
   const items = (data?.items || []).slice(0, 3);
@@ -292,6 +292,7 @@ function Hero({ firstName, kycApproved, onExport, onCreateWallet }) {
         <p>{longToday()}</p>
       </div>
 
+      {showAlerts ? (
       <div className="notif-card" aria-live="polite">
         <div className="notif-card-head">
           <span><BellIcon width={14} height={14} /> Notification</span>
@@ -306,6 +307,7 @@ function Hero({ firstName, kycApproved, onExport, onCreateWallet }) {
           </div>
         )}
       </div>
+      ) : <div />}
 
       <div className="hero-actions">
         <button type="button" className="btn-glass" onClick={onExport}>Export</button>
@@ -348,6 +350,7 @@ export default function Dashboard() {
       <Hero
         firstName={user.firstName}
         kycApproved={user.kycStatus === "approved"}
+        showAlerts={user.notifyInApp !== false}
         onExport={() => navigate("/transactions")}
         onCreateWallet={() => navigate("/wallets?new=1")}
       />

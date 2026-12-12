@@ -16,7 +16,8 @@ export default function AppLayout() {
   const [panel, setPanel] = useState(null);   // "profile" | "signout" | "notifications" | null
   const notifications = useApi("/api/notifications");
   const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
-  const unread = notifications.data?.unreadCount || 0;
+  // In-app alerts can be turned off in Profile & Settings: then there's no red count (the list is still there)
+  const unread = user.notifyInApp === false ? 0 : notifications.data?.unreadCount || 0;
 
   // Other screens can open a panel with openPanel(...) from panels.js
   useEffect(() => {

@@ -1,38 +1,323 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../api";
 import { useAuth } from "../AuthContext";
-import { calendarDate } from "../format";
+import { useApi } from "../hooks/useApi";
+import ErrorList from "../components/ErrorList";
+import ChangePasswordModal from "../components/ChangePasswordModal";
+import { CopyIcon } from "../components/Icons";
+import { naira, toKobo, koboToInput, calendarDate, shortDate } from "../format";
+import { CATEGORY_COLOURS } from "../constants";
 
-// Profile & Settings. This is a simple first version; the full Figma page (edit details,
-// salary source, notification settings, change password) comes next.
+// Profile & Settings (Figma): left = who I am, right = things I can change
 export default function Profile() {
   const { user } = useAuth();
-  const account = user.salaryAccount?.status === "active" ? user.salaryAccount : null;
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [notice, setNotice] = useState("");
+
   return (
     <div className="profile-page">
-      <div className="page-head"><div><h1>Profile &amp; Settings</h1></div></div>
-      <article className="card">
-        <h2>Personal details</h2>
-        <dl className="pc-details">
-          <dt>Name</dt><dd>{user.firstName} {user.lastName}</dd>
-          <dt>Email</dt><dd>{user.email}</dd>
-          <dt>Phone</dt><dd>{user.phone || "-"}</dd>
-          <dt>Verification</dt><dd>{user.kycStatus === "approved" ? "Verified" : "Not verified"}</dd>
-          <dt>Payday</dt><dd>{user.expectedSalaryDay ? `Day ${user.expectedSalaryDay} of each month` : "Not set"}</dd>
-          <dt>Next expected salary</dt><dd>{calendarDate(user.nextExpectedSalaryDate) || "-"}</dd>
-        </dl>
-      </article>
-      <article className="card">
-        <h2>Salary account</h2>
-        {account ? (
+      <div className="page-head">
+        <div>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/dashboard">Dashboard</Link> › <span>Profile &amp; Settings</span></nav>
+          <h1>Profile &amp; Settings</h1>
+          <p className="muted">Manage your personal details, salary source, notifications and security.</p>
+        </div>
+      </div>
+
+      {notice && <p className="form-success" role="status">{notice}</p>}
+
+      <div className="profile-layout">
+        <div className="profile-col">
+          <ProfileSummary user={user} />
+          <AccountDetails user={user} />
+          <MyWallets />
+          <HelpCard />
+        </div>
+        <div className="profile-col">
+          <PersonalDetails user={user} onSaved={setNotice} />
+          <IncomeSource user={user} onSaved={setNotice} />
+          <NotificationSettings user={user} />
+          <Security user={user} onChangePassword={() => setChangingPassword(true)} />
+        </div>
+      </div>
+
+      {changingPassword && (
+        <ChangePasswordModal
+          onClose={() => setChangingPassword(false)}
+          onChanged={() => { setChangingPassword(false); setNotice("Your password has been changed."); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------- Left column ----------
+
+function ProfileSummary({ user }) {
+  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
+  const memberSince = new Date(user.memberSince).toLocaleDateString("en-NG", { month: "long", year: "numeric" });
+  return (
+    <article className="card profile-summary">
+      <span className="avatar xl" aria-hidden="true">{initials}</span>
+      <h2 className="profile-name">{user.firstName} {user.lastName}</h2>
+      <span className={`pill ${user.kycStatus === "approved" ? "pill-success" : "pill-in_review"}`}>
+        {user.kycStatus === "approved" ? "✓ Verified" : "Not verified"}
+      </span>
+      <dl className="pc-details">
+        <dt>Account ID</dt><dd>{user.accountId}</dd>
+        <dt>Member since</dt><dd>{memberSince}</dd>
+        <dt>Email</dt><dd className="break">{user.email}</dd>
+      </dl>
+    </article>
+  );
+}
+
+function AccountDetails({ user }) {
+  const [copied, setCopied] = useState(false);
+  const account = user.salaryAccount?.status === "active" ? user.salaryAccount : null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(account.accountNumber);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* copying can be blocked; the number is still visible */ }
+  }
+
+  return (
+    <article className="card">
+      <h2>Salary account details</h2>
+      {account ? (
+        <>
           <dl className="pc-details">
-            <dt>Account Number</dt><dd>{account.accountNumber}</dd>
+            <dt>Account Number</dt>
+            <dd className="pc-number">{account.accountNumber}
+              <button type="button" className="copy-btn" onClick={copy} aria-label="Copy account number">
+                {copied ? <small className="good">Copied</small> : <CopyIcon />}
+              </button>
+            </dd>
             <dt>Account Name</dt><dd>{account.accountName}</dd>
             <dt>Bank</dt><dd>{account.bankName}</dd>
           </dl>
-        ) : (
-          <p className="muted">No salary account yet. <Link to="/kyc">Verify your identity</Link> to get one.</p>
-        )}
-      </article>
-    </div>
+          <p className="muted tiny">Give these details to your employer. Salary paid here is split by your rules automatically.</p>
+        </>
+      ) : (
+        <p className="muted small">No salary account yet. <Link to="/kyc">Verify your identity</Link> to get one.</p>
+      )}
+    </article>
+  );
+}
+
+function MyWallets() {
+  const { data: wallets } = useApi("/api/wallets");
+  return (
+    <article className="card">
+      <h2 className="row-between">My wallets <Link to="/wallets" className="small">Manage ›</Link></h2>
+      {!wallets ? <p className="muted small">Loading…</p> : wallets.length === 0 ? (
+        <p className="muted small">No wallets yet. <Link to="/wallets?new=1">Create one</Link></p>
+      ) : (
+        <ul className="mini-wallets">
+          {wallets.slice(0, 4).map((w) => (
+            <li key={w.id}>
+              <span className="dot" style={{ background: w.accentColor || CATEGORY_COLOURS[w.category] || "#64748b" }} aria-hidden="true" />
+              <Link to={`/wallets/${w.id}`}>{w.name}</Link>
+              <span>{naira(w.balanceKobo)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function HelpCard() {
+  return (
+    <article className="card help-card">
+      <h2>Help</h2>
+      <details>
+        <summary>When does my salary get split?</summary>
+        <p>As soon as your employer's payment lands in your PaySplit salary account and is confirmed. Your rules run in priority order.</p>
+      </details>
+      <details>
+        <summary>Can I take money back out of a wallet?</summary>
+        <p>Yes. Open the wallet and use "Move to salary account" or "Send money". Wallet targets never lock your money.</p>
+      </details>
+      <details>
+        <summary>Why can't I change my name?</summary>
+        <p>After verification your name must match your BVN or NIN record, so it is locked to keep your account safe.</p>
+      </details>
+    </article>
+  );
+}
+
+// ---------- Right column ----------
+
+// Runs a save and keeps track of busy + errors for one card
+function useSave(onSaved) {
+  const [errors, setErrors] = useState([]);
+  const [busy, setBusy] = useState(false);
+  async function save(work, message) {
+    setErrors([]);
+    setBusy(true);
+    try {
+      await work();
+      onSaved?.(message);
+    } catch (err) {
+      setErrors(err.messages || ["Couldn't save. Please try again."]);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { errors, busy, save };
+}
+
+function PersonalDetails({ user, onSaved }) {
+  const { reloadUser } = useAuth();
+  const locked = user.kycStatus === "approved";
+  const start = { firstName: user.firstName || "", lastName: user.lastName || "", phone: user.phone || "" };
+  const [form, setForm] = useState(start);
+  const { errors, busy, save } = useSave(onSaved);
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const changed = JSON.stringify(form) !== JSON.stringify(start);
+
+  function submit(e) {
+    e.preventDefault();
+    save(async () => {
+      await api("/api/me/details", { method: "PUT", body: form });
+      await reloadUser();
+    }, "Your personal details were saved.");
+  }
+
+  return (
+    <form className="card" onSubmit={submit} noValidate>
+      <h2 className="card-title">Personal details</h2>
+      <div className="field-row">
+        <label className="field"><span>First name</span><input value={form.firstName} onChange={update("firstName")} disabled={locked} /></label>
+        <label className="field"><span>Last name</span><input value={form.lastName} onChange={update("lastName")} disabled={locked} /></label>
+      </div>
+      {locked && <p className="field-hint">🔒 Your name is locked because it was verified with your {user.kycMethod || "ID"}.</p>}
+      <div className="field-row">
+        <label className="field"><span>Email</span><input value={user.email} disabled /></label>
+        <label className="field"><span>Phone number</span>
+          <input value={form.phone} onChange={update("phone")} inputMode="tel" placeholder="08012345678" />
+        </label>
+      </div>
+      <ErrorList errors={errors} />
+      <div className="card-actions">
+        <button type="submit" className="btn-primary" disabled={busy || !changed}>{busy ? "Saving…" : "Save changes"}</button>
+      </div>
+    </form>
+  );
+}
+
+function IncomeSource({ user, onSaved }) {
+  const { reloadUser } = useAuth();
+  const start = {
+    employer: user.employer || "",
+    salary: koboToInput(user.monthlySalaryKobo),
+    payday: user.expectedSalaryDay ? String(user.expectedSalaryDay) : "",
+  };
+  const [form, setForm] = useState(start);
+  const { errors, busy, save } = useSave(onSaved);
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const changed = JSON.stringify(form) !== JSON.stringify(start);
+
+  function submit(e) {
+    e.preventDefault();
+    save(async () => {
+      await api("/api/me/income", {
+        method: "PUT",
+        body: { employer: form.employer, monthlySalaryKobo: toKobo(form.salary) || 0, expectedSalaryDay: Number(form.payday) || 0 },
+      });
+      await reloadUser();
+    }, "Your salary income source was saved.");
+  }
+
+  return (
+    <form className="card" onSubmit={submit} noValidate>
+      <h2 className="card-title">Salary income source</h2>
+      <p className="muted small">Used to plan your splits and estimate your next payday. Splits always use the salary that actually arrives.</p>
+      <label className="field"><span>Employer</span><input value={form.employer} onChange={update("employer")} placeholder="e.g. Talent Nation" /></label>
+      <div className="field-row">
+        <label className="field"><span>Monthly salary (₦)</span><input value={form.salary} onChange={update("salary")} inputMode="decimal" placeholder="e.g. 450000" /></label>
+        <label className="field"><span>Payday (day of month)</span><input value={form.payday} onChange={update("payday")} inputMode="numeric" maxLength={2} placeholder="e.g. 25" /></label>
+      </div>
+      {user.nextExpectedSalaryDate && <p className="muted small">Next expected salary: <strong>{calendarDate(user.nextExpectedSalaryDate)}</strong></p>}
+      <ErrorList errors={errors} />
+      <div className="card-actions">
+        <button type="submit" className="btn-primary" disabled={busy || !changed}>{busy ? "Saving…" : "Save changes"}</button>
+      </div>
+    </form>
+  );
+}
+
+// An on/off switch
+function Toggle({ checked, onChange, disabled, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch"
+      disabled={disabled} onClick={() => onChange(!checked)}>
+      <span />
+    </button>
+  );
+}
+
+function NotificationSettings({ user }) {
+  const { reloadUser } = useAuth();
+  const [errors, setErrors] = useState([]);
+
+  async function setInApp(value) {
+    setErrors([]);
+    try {
+      await api("/api/me/notifications", { method: "PUT", body: { inApp: value } });
+      await reloadUser();
+    } catch (err) {
+      setErrors(err.messages || ["Couldn't save."]);
+    }
+  }
+
+  return (
+    <article className="card">
+      <h2 className="card-title">Notifications</h2>
+      <ul className="setting-list">
+        <li>
+          <span><strong>In-app alerts</strong><small className="muted">Salary received, splits, transfers and verification updates</small></span>
+          <Toggle checked={user.notifyInApp} onChange={setInApp} label="In-app alerts" />
+        </li>
+        <li className="soon">
+          <span><strong>Email alerts</strong><small className="muted">Coming soon</small></span>
+          <Toggle checked={false} onChange={() => {}} disabled label="Email alerts (coming soon)" />
+        </li>
+        <li className="soon">
+          <span><strong>SMS alerts</strong><small className="muted">Coming soon</small></span>
+          <Toggle checked={false} onChange={() => {}} disabled label="SMS alerts (coming soon)" />
+        </li>
+      </ul>
+      <ErrorList errors={errors} />
+    </article>
+  );
+}
+
+function Security({ user, onChangePassword }) {
+  return (
+    <article className="card">
+      <h2 className="card-title">Security</h2>
+      <ul className="setting-list">
+        <li>
+          <span><strong>Password</strong>
+            <small className="muted">{user.passwordChangedAt ? `Last changed ${shortDate(user.passwordChangedAt)}` : "Keep it private; PaySplit will never ask for it."}</small>
+          </span>
+          <button type="button" className="btn-outline btn-sm" onClick={onChangePassword}>Change password</button>
+        </li>
+        <li>
+          <span><strong>Identity verification</strong>
+            <small className="muted">{user.kycStatus === "approved" ? `Verified with your ${user.kycMethod || "ID"}` : "Not verified yet"}</small>
+          </span>
+          {user.kycStatus === "approved"
+            ? <span className="pill pill-success">Verified</span>
+            : <Link to="/kyc" className="btn-primary btn-sm">Verify now</Link>}
+        </li>
+      </ul>
+    </article>
   );
 }

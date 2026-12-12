@@ -45,6 +45,11 @@ async function toMe(u) {
     country: u.country,
     role: u.role,
     kycStatus: u.kyc_status,
+    kycMethod: u.kyc_method,
+    // A short, friendly account ID for the profile card (not secret, not used for login)
+    accountId: `PS-${u.id.slice(0, 8).toUpperCase()}`,
+    notifyInApp: u.notify_in_app !== false,
+    passwordChangedAt: u.password_changed_at || null,
     memberSince: u.created_at,
     expectedSalaryDay: u.expected_salary_day,
     employer: u.employer,
@@ -86,6 +91,45 @@ router.put("/profile", async (req, res) => {
   await pool.query(
     "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.update', 'profile', $1)",
     [req.user.id]
+  );
+  res.json(await toMe(updated.rows[0]));
+});
+
+// PUT /api/me/details: Profile & Settings "Personal details"
+// Names can change only BEFORE identity verification; after that they must match the BVN/NIN record.
+const detailsSchema = z.object({
+  firstName: z.string().trim().min(1, "First name is required").max(60),
+  lastName: z.string().trim().min(1, "Last name is required").max(60),
+  phone: z.string().trim().regex(NIGERIAN_PHONE, "Enter a valid Nigerian phone number (e.g. 08012345678 or +2348012345678)"),
+});
+
+router.put("/details", async (req, res) => {
+  const parsed = detailsSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: parsed.error.issues.map((i) => i.message) });
+  const p = parsed.data;
+
+  const namesChanged = p.firstName !== req.user.first_name || p.lastName !== req.user.last_name;
+  if (namesChanged && req.user.kyc_status === "approved") {
+    return res.status(400).json({ errors: ["Your name is locked because it was verified with your ID."] });
+  }
+
+  const updated = await pool.query(
+    "UPDATE profiles SET first_name = $2, last_name = $3, phone = $4 WHERE id = $1 RETURNING *",
+    [req.user.id, p.firstName, p.lastName, p.phone]
+  );
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.details', 'profile', $1)",
+    [req.user.id]
+  );
+  res.json(await toMe(updated.rows[0]));
+});
+
+// PUT /api/me/notifications { inApp }: turn in-app alerts on or off
+router.put("/notifications", async (req, res) => {
+  const parsed = z.object({ inApp: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: ["inApp must be true or false"] });
+  const updated = await pool.query(
+    "UPDATE profiles SET notify_in_app = $2 WHERE id = $1 RETURNING *", [req.user.id, parsed.data.inApp]
   );
   res.json(await toMe(updated.rows[0]));
 });

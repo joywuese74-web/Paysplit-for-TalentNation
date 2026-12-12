@@ -3,6 +3,7 @@ const { z } = require("zod");
 const rateLimit = require("express-rate-limit");
 const supabase = require("../db/supabase");
 const pool = require("../db/pool");
+const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -43,6 +44,15 @@ const forgotSchema = z.object({ email });
 const resetSchema = z.object({
   email,
   code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  password: newPassword,
+  confirmPassword: z.string(),
+}).refine((d) => d.password === d.confirmPassword, {
+  message: "Passwords do not match",
+  path: ["confirmPassword"],
+});
+
+const changeSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password"),
   password: newPassword,
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {
@@ -108,6 +118,26 @@ router.post("/resend-code", async (req, res) => {
 });
 
 // ---- POST /api/auth/login
+// Supabase's own "update user" endpoint, called with a session for that user.
+// Returns null when it worked, or a friendly message when it didn't.
+async function setPassword(accessToken, password) {
+  const update = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (update.ok) return null;
+  const detail = await update.json().catch(() => ({}));
+  console.error("Password update failed:", update.status, detail.msg || detail.message || "");
+  const samePassword = String(detail.error_code || detail.msg || "").includes("same_password")
+    || String(detail.msg || "").toLowerCase().includes("different from the old");
+  return samePassword ? "Choose a password different from your old one." : "We couldn't change your password. Please try again.";
+}
+
 router.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
@@ -150,27 +180,32 @@ router.post("/reset-password", async (req, res) => {
     return res.status(400).json({ errors: ["That code is wrong or has expired. Request a new one."] });
   }
 
-  // Supabase's own "update user" endpoint, called with the session the code just gave us
-  const update = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
-    method: "PUT",
-    headers: {
-      apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${data.session.access_token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ password }),
-  });
-  if (!update.ok) {
-    const detail = await update.json().catch(() => ({}));
-    console.error("Password update failed:", update.status, detail.msg || detail.message || "");
-    const samePassword = String(detail.error_code || detail.msg || "").includes("same_password")
-      || String(detail.msg || "").toLowerCase().includes("different from the old");
-    return res.status(400).json({
-      errors: [samePassword ? "Choose a password different from your old one." : "We couldn't change your password. Please try again."],
-    });
-  }
+  // Set the new password with the session the code just gave us
+  const problem = await setPassword(data.session.access_token, password);
+  if (problem) return res.status(400).json({ errors: [problem] });
 
+  await pool.query("UPDATE profiles SET password_changed_at = now() WHERE id = $1", [data.user.id]);
   await pool.query("INSERT INTO audit_logs (actor_id, action) VALUES ($1, 'password.reset')", [data.user.id]);
+  res.json(sessionReply(data.session, data.user));
+});
+
+// ---- POST /api/auth/change-password  { currentPassword, password, confirmPassword } (logged in)
+// 1. check the current password by signing in with it (this also gives a fresh session)
+// 2. set the new password with that session
+// 3. reply with the fresh session, so the user stays logged in
+router.post("/change-password", requireAuth, async (req, res) => {
+  const parsed = changeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+  const { currentPassword, password } = parsed.data;
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email: req.user.email, password: currentPassword });
+  if (error || !data.session) return res.status(400).json({ errors: ["Your current password is incorrect."] });
+
+  const problem = await setPassword(data.session.access_token, password);
+  if (problem) return res.status(400).json({ errors: [problem] });
+
+  await pool.query("UPDATE profiles SET password_changed_at = now() WHERE id = $1", [req.user.id]);
+  await pool.query("INSERT INTO audit_logs (actor_id, action) VALUES ($1, 'password.change')", [req.user.id]);
   res.json(sessionReply(data.session, data.user));
 });
 

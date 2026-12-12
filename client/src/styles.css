@@ -418,8 +418,6 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .eye-btn { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px; }
 .eye-btn:hover { color: var(--blue); }
 .fund-status { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.profile-page { display: grid; gap: 14px; max-width: 720px; }
-.profile-page .pc-details dd { text-align: left; }
 
 @media (max-width: 900px) {
   .hero-banner { grid-template-columns: 1fr; }
@@ -481,3 +479,36 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .stepper { align-content: start; }
 .stepper li > span:last-child { align-content: start; }
 .stepper small { margin: 0 !important; }
+
+/* ===== Batch C: Profile & Settings ===== */
+.profile-page { max-width: 1180px; margin: 0 auto; display: block; }
+.profile-layout { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+.profile-col { display: grid; gap: 14px; }
+.profile-summary { text-align: center; display: grid; justify-items: center; gap: 8px; }
+.profile-summary .pc-details { width: 100%; margin: 10px 0 0; text-align: left; }
+.avatar.xl { width: 76px; height: 76px; font-size: 26px; }
+.profile-name { font-size: 18px !important; color: var(--ink) !important; font-weight: 600 !important; margin: 4px 0 0 !important; }
+.break { word-break: break-all; }
+.card-title { font-size: 16px !important; color: var(--ink) !important; font-weight: 600 !important; margin-bottom: 12px !important; }
+.card-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; }
+.mini-wallets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mini-wallets li { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.mini-wallets a { color: var(--ink) !important; }
+.mini-wallets .dot { width: 10px; height: 10px; border-radius: 50%; }
+.help-card details { border-top: 1px solid var(--line); padding: 10px 0; font-size: 14px; }
+.help-card summary { cursor: pointer; font-weight: 500; }
+.help-card details p { margin: 8px 0 0; color: var(--muted); }
+.setting-list { list-style: none; margin: 0; padding: 0; }
+.setting-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.setting-list li:first-child { border-top: 0; padding-top: 0; }
+.setting-list li > span:first-child { display: grid; gap: 2px; font-size: 14px; }
+.setting-list small { font-size: 12px; }
+.setting-list .soon { opacity: 0.6; }
+.switch { width: 44px; height: 24px; border-radius: 12px; border: 0; background: #cbd5e1; position: relative; cursor: pointer; flex: none; padding: 0; transition: background 0.15s; }
+.switch span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.switch[aria-checked="true"] { background: var(--blue); }
+.switch[aria-checked="true"] span { left: 23px; }
+.switch:disabled { cursor: not-allowed; }
+.form-success { background: #dcfce7; color: #166534; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+@media (max-width: 900px) { .profile-layout { grid-template-columns: 1fr; } }

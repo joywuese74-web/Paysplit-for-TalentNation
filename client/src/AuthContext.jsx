@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, saveSession, clearSession, hasSession } from "./api";
+import { api, saveSession, clearSession, hasSession, isRemembered } from "./api";
 
 const AuthContext = createContext(null);
 
@@ -49,13 +49,20 @@ export function AuthProvider({ children }) {
     await loadMe();
   }
 
+  // Change password while logged in: the reply is a fresh session, so the user stays logged in
+  async function changePassword(form) {
+    const session = await api("/api/auth/change-password", { method: "POST", body: form });
+    saveSession(session, isRemembered());
+    await loadMe();
+  }
+
   function logout() {
     clearSession();
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signup, resendCode, verifyEmail, login, logout, requestPasswordReset, resetPassword, reloadUser: loadMe }}>
+    <AuthContext.Provider value={{ user, loading, signup, resendCode, verifyEmail, login, logout, requestPasswordReset, resetPassword, changePassword, reloadUser: loadMe }}>
       {children}
     </AuthContext.Provider>
   );
