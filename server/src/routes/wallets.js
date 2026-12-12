@@ -15,6 +15,7 @@ const walletSchema = z.object({
   category: z.enum(CATEGORIES, { message: "Choose a valid category" }),
   targetKobo: z.number().int("Target must be whole kobo").positive("Target must be more than 0").nullable().optional(),
   description: z.string().trim().max(200).nullable().optional(),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Choose a valid colour").nullable().optional(),
 });
 
 const idSchema = z.string().uuid();
@@ -29,6 +30,7 @@ function toWallet(row) {
     name: row.name,
     category: row.category,
     description: row.description,
+    accentColor: row.accent_color,
     balanceKobo,
     targetKobo,
     // Target progress is informational only: it never locks funds (PRD FR-10)
@@ -40,7 +42,7 @@ function toWallet(row) {
 
 // One query used by both "list" and "detail": balance = SUM of the wallet's ledger lines
 const WALLET_SELECT = `
-  SELECT w.id, w.name, w.category, w.description, w.target_kobo, w.created_at,
+  SELECT w.id, w.name, w.category, w.description, w.target_kobo, w.accent_color, w.created_at,
          COALESCE(SUM(l.amount_kobo), 0) AS balance_kobo,
          r.id AS rule_id
   FROM wallets w
@@ -53,13 +55,13 @@ const WALLET_SELECT = `
 router.post("/", async (req, res) => {
   const parsed = walletSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
-  const { name, category, targetKobo = null, description = null } = parsed.data;
+  const { name, category, targetKobo = null, description = null, accentColor = null } = parsed.data;
 
   const walletId = await withTransaction(async (client) => {
     const w = await client.query(
-      `INSERT INTO wallets (user_id, name, category, target_kobo, description)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [req.user.id, name, category, targetKobo, description]
+      `INSERT INTO wallets (user_id, name, category, target_kobo, description, accent_color)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [req.user.id, name, category, targetKobo, description, accentColor]
     );
     await client.query(
       "INSERT INTO ledger_accounts (user_id, type, wallet_id) VALUES ($1, 'wallet', $2)",
@@ -100,11 +102,14 @@ router.put("/:id", async (req, res) => {
   const parsed = walletSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
   const { name, category, targetKobo = null, description = null } = parsed.data;
+  // Keep the old colour if the form didn't send one
+  const { accentColor } = parsed.data;
 
   const updated = await pool.query(
-    `UPDATE wallets SET name = $3, category = $4, target_kobo = $5, description = $6
+    `UPDATE wallets SET name = $3, category = $4, target_kobo = $5, description = $6,
+            accent_color = CASE WHEN $7::boolean THEN $8 ELSE accent_color END
      WHERE id = $1 AND user_id = $2 AND archived_at IS NULL RETURNING id`,
-    [req.params.id, req.user.id, name, category, targetKobo, description]
+    [req.params.id, req.user.id, name, category, targetKobo, description, accentColor !== undefined, accentColor ?? null]
   );
   if (updated.rows.length === 0) return res.status(404).json({ errors: ["Wallet not found."] });
 

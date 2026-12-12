@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Fragment, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, PieChart, Pie, Cell, Legend } from "recharts";
 import { useAuth } from "../AuthContext";
 import { useApi } from "../hooks/useApi";
@@ -7,6 +7,7 @@ import { naira, shortDate, calendarDate, greeting, longToday, maskAccount, typeL
 import StatusPill from "../components/StatusPill";
 import Popover from "../components/Popover";
 import OnboardingPanel from "../components/OnboardingPanel";
+import SetupChecklist from "../components/SetupChecklist";
 import { EyeIcon, EyeOffIcon, ChevronRight, BellIcon, IdCardIcon } from "../components/Icons";
 import { openPanel } from "../panels";
 
@@ -334,6 +335,12 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [hidden, setHidden] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);   // changing it reloads every panel below
+  // "/dashboard?setup=1" (from the KYC page) opens the Setup Checklist straight away
+  const [params, setParams] = useSearchParams();
+  const checklistOpen = params.get("setup") === "1";
+  const openChecklist = () => setParams({ setup: "1" });
+  const closeChecklist = () => setParams({});
   const { data: d, error, loading, reload } = useApi("/api/dashboard");
 
   return (
@@ -351,7 +358,7 @@ export default function Dashboard() {
       {error && <ErrorBox error={error} onRetry={reload} />}
 
       {d && (
-        <>
+        <Fragment key={refreshKey}>
           <SummaryCards d={d} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} firstName={user.firstName} />
 
           <div className="grid-2">
@@ -363,7 +370,7 @@ export default function Dashboard() {
             <RecentActivity />
             <WalletsPanel />
           </div>
-        </>
+        </Fragment>
       )}
 
       {onboardingOpen && (
@@ -371,9 +378,13 @@ export default function Dashboard() {
           <OnboardingPanel
             onboarding={user.onboarding}
             onClose={() => setOnboardingOpen(false)}
-            onStartChecklist={() => navigate("/rules")}
+            onStartChecklist={openChecklist}
           />
         </Popover>
+      )}
+
+      {checklistOpen && (
+        <SetupChecklist onClose={closeChecklist} onDone={() => { closeChecklist(); reload(); setRefreshKey(refreshKey + 1); }} />
       )}
     </div>
   );

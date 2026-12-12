@@ -47,6 +47,8 @@ async function toMe(u) {
     kycStatus: u.kyc_status,
     memberSince: u.created_at,
     expectedSalaryDay: u.expected_salary_day,
+    employer: u.employer,
+    monthlySalaryKobo: u.monthly_salary_kobo === null || u.monthly_salary_kobo === undefined ? null : Number(u.monthly_salary_kobo),
     nextExpectedSalaryDate: nextExpectedDate(u.expected_salary_day),
     salaryAccount: account
       ? { accountNumber: account.account_number, accountName: account.account_name, bankName: account.bank_name, status: account.status }
@@ -83,6 +85,31 @@ router.put("/profile", async (req, res) => {
   );
   await pool.query(
     "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.update', 'profile', $1)",
+    [req.user.id]
+  );
+  res.json(await toMe(updated.rows[0]));
+});
+
+// PUT /api/me/income: Setup Checklist step 1 (employer, monthly salary, payday)
+// The monthly salary is only a planning figure; splits always use the confirmed payment.
+const incomeSchema = z.object({
+  employer: z.string().trim().min(1, "Employer name is required").max(100),
+  monthlySalaryKobo: z.number().int("Salary must be whole kobo").positive("Monthly salary must be more than 0"),
+  expectedSalaryDay: z.number().int().min(1, "Payday must be 1 to 31").max(31, "Payday must be 1 to 31"),
+});
+
+router.put("/income", async (req, res) => {
+  const parsed = incomeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: parsed.error.issues.map((i) => i.message) });
+  const p = parsed.data;
+
+  const updated = await pool.query(
+    `UPDATE profiles SET employer = $2, monthly_salary_kobo = $3, expected_salary_day = $4
+     WHERE id = $1 RETURNING *`,
+    [req.user.id, p.employer, p.monthlySalaryKobo, p.expectedSalaryDay]
+  );
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.income', 'profile', $1)",
     [req.user.id]
   );
   res.json(await toMe(updated.rows[0]));
