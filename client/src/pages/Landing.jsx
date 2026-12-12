@@ -5,6 +5,7 @@ import Logo from "../components/Logo";
 import SignupModal from "../components/SignupModal";
 import VerifyModal from "../components/VerifyModal";
 import LoginModal from "../components/LoginModal";
+import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
@@ -30,8 +31,9 @@ export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const mode = params.get("auth");   // signup | verify | login | welcome | null
+  const mode = params.get("auth");   // signup | verify | login | forgot | welcome | null
   const [pendingEmail, setPendingEmail] = useState(() => sessionStorage.getItem(PENDING_KEY) || "");
+  const [forgotEmail, setForgotEmail] = useState("");   // carried from the login pop-up to "Forgot password"
 
   const open = (m) => setParams(m ? { auth: m } : {});
   const close = () => open(null);
@@ -107,6 +109,15 @@ export default function Landing() {
           onSwitchToSignup={() => open("signup")}
           onLoggedIn={() => navigate("/dashboard")}
           onNeedsVerification={(email) => { rememberEmail(email); open("verify"); }}
+          onForgotPassword={(email) => { setForgotEmail(email); open("forgot"); }}
+        />
+      )}
+      {mode === "forgot" && (
+        <ForgotPasswordModal
+          initialEmail={forgotEmail}
+          onClose={close}
+          onBackToLogin={() => open("login")}
+          onDone={() => navigate("/dashboard")}
         />
       )}
       {mode === "welcome" && user && (

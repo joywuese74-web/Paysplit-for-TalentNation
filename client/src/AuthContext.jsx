@@ -40,13 +40,22 @@ export function AuthProvider({ children }) {
     await loadMe();
   }
 
+  // Forgot password: email a code, then use it to set a new password (which also logs you in)
+  const requestPasswordReset = (email) => api("/api/auth/forgot-password", { method: "POST", body: { email } });
+
+  async function resetPassword(form) {
+    const session = await api("/api/auth/reset-password", { method: "POST", body: form });
+    saveSession(session, false);
+    await loadMe();
+  }
+
   function logout() {
     clearSession();
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signup, resendCode, verifyEmail, login, logout, reloadUser: loadMe }}>
+    <AuthContext.Provider value={{ user, loading, signup, resendCode, verifyEmail, login, logout, requestPasswordReset, resetPassword, reloadUser: loadMe }}>
       {children}
     </AuthContext.Provider>
   );

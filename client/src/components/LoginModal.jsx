@@ -3,14 +3,13 @@ import Modal from "./Modal";
 import ErrorList from "./ErrorList";
 import { useAuth } from "../AuthContext";
 
-export default function LoginModal({ onClose, onLoggedIn, onSwitchToSignup, onNeedsVerification }) {
+export default function LoginModal({ onClose, onLoggedIn, onSwitchToSignup, onNeedsVerification, onForgotPassword }) {
   const { login, resendCode } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState([]);
-  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e) {
@@ -56,11 +55,10 @@ export default function LoginModal({ onClose, onLoggedIn, onSwitchToSignup, onNe
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
             Remember for 30 days
           </label>
-          <button type="button" className="link" onClick={() => setInfo("Password reset is coming soon. Contact support for help.")}>
+          <button type="button" className="link" onClick={() => onForgotPassword(email)}>
             Forgot password
           </button>
         </div>
-        {info && <p className="form-info" role="status">{info}</p>}
         <ErrorList errors={errors} />
         <button type="submit" className="btn-primary btn-block" disabled={busy}>{busy ? "Logging in…" : "Confirm"}</button>
         <p className="modal-footer">

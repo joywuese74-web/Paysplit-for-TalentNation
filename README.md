@@ -41,6 +41,7 @@ To see onboarding, **Create one** a new account: email code → identity verific
 **Onboarding and security**
 - Sign up with name, email and password; the email is confirmed with a **6-digit code** (Supabase Auth, emails sent through Brevo).
 - Log in with "Remember for 30 days"; access tokens refresh automatically.
+- **Forgot password**: a 6-digit code is emailed; entering it with a new password resets it and logs you in. The reply never reveals whether an email has an account.
 - Rate limits on login, sign-up and identity checks; secure headers (Helmet); CORS limited to the live site.
 
 **Identity verification (KYC)**
@@ -178,7 +179,7 @@ All routes except auth and webhooks need `Authorization: Bearer <token>`.
 
 | Area | Routes |
 |---|---|
-| Auth | `POST /api/auth/signup`, `/verify-email`, `/resend-code`, `/login`, `/refresh` |
+| Auth | `POST /api/auth/signup`, `/verify-email`, `/resend-code`, `/login`, `/refresh`, `/forgot-password`, `/reset-password` |
 | Me | `GET /api/me`, `PUT /api/me/profile` |
 | KYC | `GET /api/kyc`, `POST /api/kyc/identity`, `/selfie`, `/salary-account` |
 | Wallets | `GET/POST /api/wallets`, `GET/PUT /api/wallets/:id`, `POST /api/wallets/:id/move` (move to salary account) |

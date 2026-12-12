@@ -18,14 +18,17 @@ router.use(authLimiter);
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address");
 
+// The same password rules for sign-up and for a reset
+const newPassword = z.string()
+  .min(8, "Password must be at least 8 characters")
+  .regex(/[A-Za-z]/, "Password must contain a letter")
+  .regex(/[0-9]/, "Password must contain a number");
+
 const signupSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required"),
   lastName: z.string().trim().min(1, "Last name is required"),
   email,
-  password: z.string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Za-z]/, "Password must contain a letter")
-    .regex(/[0-9]/, "Password must contain a number"),
+  password: newPassword,
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {
   message: "Passwords do not match",
@@ -36,6 +39,16 @@ const loginSchema = z.object({ email, password: z.string().min(1, "Password is r
 const verifySchema = z.object({ email, code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code") });
 const resendSchema = z.object({ email });
 const refreshSchema = z.object({ refreshToken: z.string().min(1) });
+const forgotSchema = z.object({ email });
+const resetSchema = z.object({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  password: newPassword,
+  confirmPassword: z.string(),
+}).refine((d) => d.password === d.confirmPassword, {
+  message: "Passwords do not match",
+  path: ["confirmPassword"],
+});
 
 const listErrors = (zodError) => zodError.issues.map((issue) => issue.message);
 
@@ -109,6 +122,55 @@ router.post("/login", async (req, res) => {
   }
 
   await pool.query("INSERT INTO audit_logs (actor_id, action) VALUES ($1, 'login')", [data.user.id]);
+  res.json(sessionReply(data.session, data.user));
+});
+
+// ---- POST /api/auth/forgot-password  { email }: email a 6-digit reset code
+router.post("/forgot-password", async (req, res) => {
+  const parsed = forgotSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  if (error) console.error("Password reset email failed:", error.message);
+  // Same reply either way: never reveal whether an email has a PaySplit account
+  res.json({ message: "If that email has a PaySplit account, we've sent a 6-digit code to it." });
+});
+
+// ---- POST /api/auth/reset-password  { email, code, password, confirmPassword }
+// 1. the code proves the person owns the email (Supabase gives us a short session)
+// 2. with that session we set the new password
+// 3. we reply with a normal login, so the user goes straight to the dashboard
+router.post("/reset-password", async (req, res) => {
+  const parsed = resetSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+  const { email, code, password } = parsed.data;
+
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
+  if (error || !data.session) {
+    return res.status(400).json({ errors: ["That code is wrong or has expired. Request a new one."] });
+  }
+
+  // Supabase's own "update user" endpoint, called with the session the code just gave us
+  const update = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${data.session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (!update.ok) {
+    const detail = await update.json().catch(() => ({}));
+    console.error("Password update failed:", update.status, detail.msg || detail.message || "");
+    const samePassword = String(detail.error_code || detail.msg || "").includes("same_password")
+      || String(detail.msg || "").toLowerCase().includes("different from the old");
+    return res.status(400).json({
+      errors: [samePassword ? "Choose a password different from your old one." : "We couldn't change your password. Please try again."],
+    });
+  }
+
+  await pool.query("INSERT INTO audit_logs (actor_id, action) VALUES ($1, 'password.reset')", [data.user.id]);
   res.json(sessionReply(data.session, data.user));
 });
 
