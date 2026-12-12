@@ -10,7 +10,13 @@ import Rules from "./pages/Rules";
 import SplitDetail from "./pages/SplitDetail";
 import Transactions from "./pages/Transactions";
 import Kyc from "./pages/Kyc";
-import Admin from "./pages/Admin";
+import AdminLayout from "./components/AdminLayout";
+import AdminLogin from "./pages/admin/AdminLogin";
+import AdminOverview from "./pages/admin/AdminOverview";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminUserDetail from "./pages/admin/AdminUserDetail";
+import AdminTools from "./pages/admin/AdminTools";
+import AdminSettings from "./pages/admin/AdminSettings";
 import Profile from "./pages/Profile";
 
 export default function App() {
@@ -31,8 +37,17 @@ export default function App() {
         <Route path="/splits/:id" element={<SplitDetail />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/kyc" element={<Kyc />} />
-        <Route path="/admin" element={<Admin />} />
         <Route path="/profile" element={<Profile />} />
+      </Route>
+
+      {/* Admin area: its own sign-in page and its own sidebar frame (admins only) */}
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminOverview />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="users/:id" element={<AdminUserDetail />} />
+        <Route path="reviews" element={<AdminTools />} />
+        <Route path="settings" element={<AdminSettings />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

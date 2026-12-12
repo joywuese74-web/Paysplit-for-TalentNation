@@ -103,4 +103,146 @@ router.post("/kyc-reviews/:userId", async (req, res, next) => {
   }
 });
 
+// ======================= Admin dashboard (read-only views) =======================
+
+const mask = (n) => (n ? "******" + n.slice(-4) : null);
+const name = (r) => `${r.first_name} ${r.last_name}`.trim();
+
+// GET /api/admin/overview: the 4 numbers + recent users + recent salary payments
+router.get("/overview", async (req, res) => {
+  const totals = (await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM profiles WHERE role = 'user') AS users,
+       (SELECT COUNT(*) FROM profiles WHERE role = 'user' AND kyc_status = 'approved') AS verified,
+       (SELECT COUNT(*) FROM profiles WHERE role = 'user' AND kyc_status IN ('pending', 'in_review')) AS pending,
+       (SELECT COUNT(*) FROM profiles WHERE role = 'user' AND kyc_status = 'in_review') AS in_review,
+       (SELECT COALESCE(SUM(amount_kobo), 0) FROM salary_payments WHERE status = 'confirmed') AS salary_total,
+       (SELECT COUNT(*) FROM salary_payments WHERE status = 'confirmed') AS salary_count`
+  )).rows[0];
+  const users = (await pool.query(
+    `SELECT id, first_name, last_name, email, kyc_status, created_at FROM profiles
+     WHERE role = 'user' ORDER BY created_at DESC LIMIT 5`
+  )).rows;
+  const salaries = (await pool.query(
+    `SELECT sp.id, sp.amount_kobo, sp.source, sp.status, sp.received_at, p.id AS user_id, p.first_name, p.last_name
+     FROM salary_payments sp JOIN profiles p ON p.id = sp.user_id
+     ORDER BY sp.received_at DESC LIMIT 5`
+  )).rows;
+
+  res.json({
+    totalUsers: Number(totals.users),
+    verifiedUsers: Number(totals.verified),
+    pendingVerification: Number(totals.pending),
+    inReview: Number(totals.in_review),
+    totalSalaryPaidKobo: Number(totals.salary_total),
+    salaryPayments: Number(totals.salary_count),
+    recentUsers: users.map((u) => ({ id: u.id, name: name(u), email: u.email, kycStatus: u.kyc_status, createdAt: u.created_at })),
+    recentSalaries: salaries.map((s) => ({
+      id: s.id, userId: s.user_id, userName: name(s), amountKobo: Number(s.amount_kobo),
+      source: s.source, status: s.status, receivedAt: s.received_at,
+    })),
+  });
+});
+
+// GET /api/admin/users?search=: every user, with what the "Manage Users" table needs
+router.get("/users", async (req, res) => {
+  const search = z.string().trim().max(60).catch("").parse(req.query.search ?? "");
+  const rows = (await pool.query(
+    `SELECT p.id, p.first_name, p.last_name, p.email, p.kyc_status, p.created_at,
+            a.account_number, a.bank_name,
+            (SELECT COUNT(*) FROM wallets w WHERE w.user_id = p.id AND w.archived_at IS NULL) AS wallets,
+            (SELECT COUNT(*) FROM split_rules r WHERE r.user_id = p.id AND r.status = 'active' AND r.deleted_at IS NULL) AS active_rules,
+            (SELECT MAX(sp.received_at) FROM salary_payments sp WHERE sp.user_id = p.id AND sp.status = 'confirmed') AS last_salary_at,
+            EXISTS (SELECT 1 FROM salary_payments sp WHERE sp.user_id = p.id AND sp.status = 'confirmed'
+                      AND date_trunc('month', sp.received_at AT TIME ZONE 'Africa/Lagos') = date_trunc('month', now() AT TIME ZONE 'Africa/Lagos')) AS paid_this_month
+     FROM profiles p
+     LEFT JOIN salary_accounts a ON a.user_id = p.id AND a.status = 'active'
+     WHERE p.role = 'user'
+       AND ($1 = '' OR p.first_name ILIKE '%' || $1 || '%' OR p.last_name ILIKE '%' || $1 || '%' OR p.email ILIKE '%' || $1 || '%')
+     ORDER BY p.created_at DESC
+     LIMIT 100`,
+    [search]
+  )).rows;
+  res.json(rows.map((u) => ({
+    id: u.id, name: name(u), email: u.email, kycStatus: u.kyc_status, createdAt: u.created_at,
+    accountNumber: u.account_number, bankName: u.bank_name,
+    walletsCount: Number(u.wallets), activeRules: Number(u.active_rules),
+    lastSalaryAt: u.last_salary_at, paidThisMonth: u.paid_this_month,
+  })));
+});
+
+// GET /api/admin/users/:id: one user's full picture for the detail tabs (read-only)
+router.get("/users/:id", async (req, res) => {
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(404).json({ errors: ["User not found."] });
+  const id = req.params.id;
+
+  const u = (await pool.query("SELECT * FROM profiles WHERE id = $1 AND role = 'user'", [id])).rows[0];
+  if (!u) return res.status(404).json({ errors: ["User not found."] });
+
+  const [account, checks, wallets, beneficiaries, rules, splits, ledger] = await Promise.all([
+    pool.query("SELECT account_number, account_name, bank_name, status, created_at FROM salary_accounts WHERE user_id = $1", [id]),
+    pool.query("SELECT method, id_last4, step, result, reason, confidence, created_at FROM kyc_checks WHERE user_id = $1 ORDER BY created_at", [id]),
+    pool.query(
+      `SELECT w.id, w.name, w.category, w.target_kobo, w.accent_color, COALESCE(SUM(l.amount_kobo), 0) AS balance
+       FROM wallets w JOIN ledger_accounts a ON a.wallet_id = w.id LEFT JOIN ledger_lines l ON l.account_id = a.id
+       WHERE w.user_id = $1 AND w.archived_at IS NULL GROUP BY w.id ORDER BY w.created_at`, [id]),
+    pool.query(
+      `SELECT b.id, b.name, b.category, b.bank_name, b.account_number, b.account_name,
+              (SELECT COALESCE(SUM(t.amount_kobo), 0) FROM transfers t WHERE t.beneficiary_id = b.id AND t.status = 'success') AS sent
+       FROM beneficiaries b WHERE b.user_id = $1 AND b.archived_at IS NULL ORDER BY b.created_at`, [id]),
+    pool.query(
+      `SELECT r.id, r.name, r.method, r.value, r.priority, r.status, COALESCE(w.name, b.name) AS destination,
+              CASE WHEN r.wallet_id IS NOT NULL THEN 'wallet' ELSE 'beneficiary' END AS destination_type
+       FROM split_rules r LEFT JOIN wallets w ON w.id = r.wallet_id LEFT JOIN beneficiaries b ON b.id = r.beneficiary_id
+       WHERE r.user_id = $1 AND r.deleted_at IS NULL ORDER BY r.priority, r.created_at`, [id]),
+    pool.query(
+      `SELECT e.id, e.trigger, e.status, e.total_allocated_kobo, e.remaining_kobo, e.created_at, sp.amount_kobo AS salary
+       FROM split_executions e JOIN salary_payments sp ON sp.id = e.salary_payment_id
+       WHERE e.user_id = $1 ORDER BY e.created_at DESC LIMIT 20`, [id]),
+    pool.query(
+      `SELECT e.id, e.type, e.description, e.created_at, lt.amount_kobo
+       FROM ledger_entries e
+       JOIN ledger_lines lt ON lt.entry_id = e.id AND lt.amount_kobo > 0
+       JOIN ledger_lines lf ON lf.entry_id = e.id AND lf.amount_kobo < 0
+       JOIN ledger_accounts fa ON fa.id = lf.account_id
+       JOIN ledger_accounts ta ON ta.id = lt.account_id
+       WHERE fa.user_id = $1 OR ta.user_id = $1
+       ORDER BY e.created_at DESC LIMIT 30`, [id]),
+  ]);
+
+  const a = account.rows[0];
+  res.json({
+    profile: {
+      id: u.id, firstName: u.first_name, lastName: u.last_name, email: u.email, phone: u.phone, country: u.country,
+      kycStatus: u.kyc_status, kycMethod: u.kyc_method, employer: u.employer,
+      monthlySalaryKobo: u.monthly_salary_kobo === null ? null : Number(u.monthly_salary_kobo),
+      expectedSalaryDay: u.expected_salary_day, createdAt: u.created_at,
+    },
+    salaryAccount: a ? { accountNumber: a.account_number, accountName: a.account_name, bankName: a.bank_name, status: a.status, createdAt: a.created_at } : null,
+    kycChecks: checks.rows.map((c) => ({
+      method: c.method, idLast4: c.id_last4, step: c.step, result: c.result, reason: c.reason,
+      confidence: c.confidence === null ? null : Number(c.confidence), createdAt: c.created_at,
+    })),
+    wallets: wallets.rows.map((w) => ({
+      id: w.id, name: w.name, category: w.category, accentColor: w.accent_color,
+      balanceKobo: Number(w.balance), targetKobo: w.target_kobo === null ? null : Number(w.target_kobo),
+    })),
+    beneficiaries: beneficiaries.rows.map((b) => ({
+      id: b.id, name: b.name, category: b.category, bankName: b.bank_name,
+      accountNumberMasked: mask(b.account_number), accountName: b.account_name, totalSentKobo: Number(b.sent),
+    })),
+    rules: rules.rows.map((r) => ({
+      id: r.id, name: r.name, method: r.method, value: Number(r.value), priority: r.priority, status: r.status,
+      destinationName: r.destination, destinationType: r.destination_type,
+    })),
+    splits: splits.rows.map((s) => ({
+      id: s.id, trigger: s.trigger, status: s.status, salaryKobo: Number(s.salary),
+      allocatedKobo: Number(s.total_allocated_kobo), remainingKobo: Number(s.remaining_kobo), createdAt: s.created_at,
+    })),
+    transactions: ledger.rows.map((t) => ({
+      id: t.id, type: t.type, description: t.description, amountKobo: Number(t.amount_kobo), createdAt: t.created_at,
+    })),
+  });
+});
+
 module.exports = router;

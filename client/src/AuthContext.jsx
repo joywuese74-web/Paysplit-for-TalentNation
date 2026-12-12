@@ -10,10 +10,13 @@ export function AuthProvider({ children }) {
   // Ask the API "who am I?"
   const loadMe = useCallback(async () => {
     try {
-      setUser(await api("/api/me"));
+      const me = await api("/api/me");
+      setUser(me);
+      return me;
     } catch {
       clearSession();
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -37,7 +40,7 @@ export function AuthProvider({ children }) {
   async function login(email, password, remember) {
     const session = await api("/api/auth/login", { method: "POST", body: { email, password } });
     saveSession(session, remember);
-    await loadMe();
+    return loadMe();   // the user, so callers can check e.g. the role
   }
 
   // Forgot password: email a code, then use it to set a new password (which also logs you in)

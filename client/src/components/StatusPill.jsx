@@ -4,6 +4,7 @@ const LABELS = {
   retrying: "Retrying", skipped: "Skipped", partially_completed: "Partially completed",
   active: "Active", paused: "Paused", draft: "Draft",
   approved: "Verified", awaiting_otp: "Needs code", rejected: "Rejected", in_review: "In review", not_started: "Not started",
+  confirmed: "Confirmed", paid: "Paid",
 };
 
 export default function StatusPill({ status }) {

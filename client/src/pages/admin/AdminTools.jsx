@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
-import { api } from "../api";
-import { useApi } from "../hooks/useApi";
-import { useAuth } from "../AuthContext";
-import { naira, shortDate, toKobo } from "../format";
-import ErrorBox from "../components/ErrorBox";
-import ErrorList from "../components/ErrorList";
-import StatusPill from "../components/StatusPill";
+import { api } from "../../api";
+import { useApi } from "../../hooks/useApi";
+import { naira, shortDate, toKobo } from "../../format";
+import ErrorBox from "../../components/ErrorBox";
+import ErrorList from "../../components/ErrorList";
+import StatusPill from "../../components/StatusPill";
 
 // TEST TOOL: pretend Monnify paid a salary into a user's account.
 // The server signs it like Monnify and runs it through the real webhook code.
@@ -155,22 +153,20 @@ function KycReviews() {
   );
 }
 
-export default function Admin() {
-  const { user } = useAuth();
+// "Reviews & Tools": name-mismatch KYC reviews, the payment simulator and the webhook log
+export default function AdminTools() {
   const events = useApi("/api/admin/webhook-events");
-  if (user.role !== "admin") return <Navigate to="/dashboard" replace />;
-
   return (
     <div>
       <div className="page-head">
         <div>
-          <h1>Admin</h1>
-          <p className="muted">Test tools and reviews. Only PaySplit admins can see this page.</p>
+          <h1>Reviews &amp; Tools</h1>
+          <p className="muted">Identity reviews, the salary simulator and the log of payment messages from Monnify.</p>
         </div>
       </div>
       <div className="grid-even">
-        <SimulatePayment onDone={events.reload} />
         <KycReviews />
+        <SimulatePayment onDone={events.reload} />
       </div>
       <WebhookEvents events={events} />
     </div>
