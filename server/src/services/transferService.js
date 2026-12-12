@@ -156,7 +156,7 @@ async function sendFromWallet(user, body) {
 // ---------- 2. Ask the provider to send it ----------
 async function dispatch(transferId, payments = paymentProviderFor("NG")) {
   const t = (await pool.query(
-    `SELECT t.*, b.bank_code, b.account_number, b.name AS beneficiary_name
+    `SELECT t.*, b.bank_code, b.account_number, b.name AS beneficiary_name, b.account_name
      FROM transfers t JOIN beneficiaries b ON b.id = t.beneficiary_id WHERE t.id = $1`,
     [transferId]
   )).rows[0];
@@ -171,6 +171,8 @@ async function dispatch(transferId, payments = paymentProviderFor("NG")) {
       narration: t.narration || "PaySplit",
       bankCode: t.bank_code,
       accountNumber: t.account_number,
+      // the name the bank confirmed (from "Check account"), or the name the user saved
+      accountName: t.account_name || t.beneficiary_name,
     });
   } catch (err) {
     // We don't know if Monnify got it (e.g. a timeout). Leave it open; "Check status" or the webhook settles it.

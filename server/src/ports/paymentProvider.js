@@ -10,7 +10,7 @@
 //   verifyWebhook(rawBody, signature)      -> true only if the webhook really came from the provider
 //   parseSalaryEvent(payload)              -> { eventId, accountReference, amountKobo } or null (not a salary)
 //   validateAccount(bankCode, accountNumber) -> { accountName } or null
-//   sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber }) -> { status, detail }
+//   sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber, accountName }) -> { status, detail }
 //   getTransferStatus(reference)           -> { status, detail } or null if the provider never received it
 //   authorizeTransfer(reference, code)     -> { status, detail }   (for providers that ask for a one-time code)
 //   parseTransferEvent(payload)            -> { eventId, reference, status } or null

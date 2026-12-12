@@ -36,3 +36,29 @@ test("a reversal is a different event from the success before it (both are handl
 test("salary events are not mistaken for transfer events", () => {
   assert.strictEqual(monnify.parseTransferEvent({ eventType: "SUCCESSFUL_TRANSACTION", eventData: { reference: "x" } }), null);
 });
+
+test("a transfer request includes the receiving account's name (Monnify requires it)", async () => {
+  process.env.MONNIFY_API_KEY = "k";
+  process.env.MONNIFY_SECRET = "s";
+  process.env.MONNIFY_WALLET_ACCOUNT = "1945674236";
+  const realFetch = global.fetch;
+  let sentBody = null;
+  global.fetch = async (url, options) => {
+    const reply = (body) => ({ status: 200, json: async () => body });
+    if (url.endsWith("/api/v1/auth/login")) return reply({ requestSuccessful: true, responseBody: { accessToken: "t", expiresIn: 3600 } });
+    sentBody = JSON.parse(options.body);
+    return reply({ requestSuccessful: true, responseBody: { status: "SUCCESS" } });
+  };
+  try {
+    const result = await monnify.sendTransfer({
+      reference: "r1", amountKobo: 500000, narration: "Upkeep",
+      bankCode: "058", accountNumber: "0111946768", accountName: "MUM ADAEZE",
+    });
+    assert.strictEqual(result.status, "success");
+    assert.strictEqual(sentBody.destinationAccountName, "MUM ADAEZE");
+    assert.strictEqual(sentBody.amount, 5000);              // naira, not kobo
+    assert.strictEqual(sentBody.sourceAccountNumber, "1945674236");
+  } finally {
+    global.fetch = realFetch;
+  }
+});

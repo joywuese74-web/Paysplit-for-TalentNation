@@ -150,7 +150,7 @@ async function getTransferStatus(reference) {
 
 // Send money. The reference is OURS and never changes for the same transfer,
 // so if this is retried Monnify refuses the duplicate and we just read the status instead.
-async function sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber }) {
+async function sendTransfer({ reference, amountKobo, narration, bankCode, accountNumber, accountName }) {
   if (!process.env.MONNIFY_WALLET_ACCOUNT) throw new ProviderError("monnify", "MONNIFY_WALLET_ACCOUNT missing in .env");
   const data = await send("/api/v2/disbursements/single", {
     method: "POST",
@@ -161,6 +161,7 @@ async function sendTransfer({ reference, amountKobo, narration, bankCode, accoun
       narration: (narration || "PaySplit transfer").slice(0, 100),
       destinationBankCode: bankCode,
       destinationAccountNumber: accountNumber,
+      destinationAccountName: accountName,      // Monnify requires the name on the receiving account
       currency: "NGN",
       sourceAccountNumber: process.env.MONNIFY_WALLET_ACCOUNT,
     },
