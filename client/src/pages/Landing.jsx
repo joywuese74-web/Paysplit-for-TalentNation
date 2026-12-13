@@ -10,7 +10,7 @@ import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
-const FLIP_EVERY_MS = 3 * 60 * 1000;   // the top design flips every 3 minutes
+const FLIP_EVERY_SECONDS = 60;   // the top design flips every 1 minute
 const THEME_KEY = "paysplit_landing_theme";
 
 function Arrow() {
@@ -213,21 +213,25 @@ export default function Landing() {
   const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
   const firstProps = { user, theme, toggleTheme, getStarted, openLogin: () => open("login") };
 
-  // The two top designs take turns every 3 minutes. The flip waits while a pop-up (sign up, login…)
-  // is open, and doesn't happen while the tab isn't being looked at, so nobody is interrupted.
+  // The two top designs take turns every minute. We count the seconds the page is actually on
+  // screen: the count waits while a pop-up (sign up, login…) is open or the tab is in the
+  // background, and carries on when the visitor comes back.
   const [design, setDesign] = useState("cards");
   const paused = Boolean(mode);
   useEffect(() => {
     if (paused) return;
-    const timer = setTimeout(() => {
-      if (!document.hidden) setDesign((d) => (d === "cards" ? "laptop" : "cards"));
-    }, FLIP_EVERY_MS);
-    return () => clearTimeout(timer);
+    let seconds = 0;
+    const timer = setInterval(() => {
+      if (document.hidden) return;   // not being looked at, so don't count this second
+      seconds += 1;
+      if (seconds >= FLIP_EVERY_SECONDS) setDesign((d) => (d === "cards" ? "laptop" : "cards"));
+    }, 1000);
+    return () => clearInterval(timer);   // a new design (or a pop-up) starts the count again
   }, [design, paused]);
 
   return (
     <div className="lp" data-theme={theme}>
-      {/* FIRST SCREEN: the two Figma designs on the two sides of a card that flips every 3 minutes.
+      {/* FIRST SCREEN: the two Figma designs on the two sides of a card that flips every minute.
           The theme (light/dark) is the visitor's choice and colours both sides. */}
       <div className={`lp-flip show-${design}`}>
         <div className="lp-flip-inner">
