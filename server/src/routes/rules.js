@@ -159,6 +159,28 @@ router.get("/:id", async (req, res) => {
   res.json(toRule(rule));
 });
 
+// ---- GET /api/rules/:id/history: every split this rule took part in, newest first (PRD FR-17)
+// Comes from split_allocations, which keep a snapshot of the rule at the time it ran.
+router.get("/:id/history", async (req, res) => {
+  const rule = await findMyRule(req.user.id, req.params.id);
+  if (!rule) return res.status(404).json({ errors: ["Rule not found."] });
+  const rows = (await pool.query(
+    `SELECT e.id AS execution_id, e.created_at, e.trigger, sp.amount_kobo AS salary_kobo,
+            a.requested_kobo, a.actual_kobo, a.status, a.skip_reason
+     FROM split_allocations a
+     JOIN split_executions e ON e.id = a.execution_id
+     JOIN salary_payments sp ON sp.id = e.salary_payment_id
+     WHERE a.rule_id = $1 AND e.user_id = $2
+     ORDER BY e.created_at DESC
+     LIMIT 50`,
+    [rule.id, req.user.id]
+  )).rows;
+  res.json(rows.map((r) => ({
+    executionId: r.execution_id, runAt: r.created_at, trigger: r.trigger, salaryKobo: Number(r.salary_kobo),
+    requestedKobo: Number(r.requested_kobo), actualKobo: Number(r.actual_kobo), status: r.status, skipReason: r.skip_reason,
+  })));
+});
+
 // ---- PUT /api/rules/:id: edit (reconfigure) a rule
 router.put("/:id", async (req, res) => {
   const rule = await findMyRule(req.user.id, req.params.id);

@@ -2,6 +2,7 @@ const express = require("express");
 const { z } = require("zod");
 const pool = require("../db/pool");
 const { withTransaction } = require("../db/tx");
+const { checkAccount, TransferError } = require("../services/transferService");
 const { nextExpectedDate } = require("../core/dates");
 const { requireAuth } = require("../middleware/auth");
 
@@ -56,25 +57,42 @@ const BENEFICIARY_SELECT = `
   LEFT JOIN split_rules r ON r.beneficiary_id = b.id AND r.deleted_at IS NULL
   WHERE b.user_id = $1 AND b.archived_at IS NULL`;
 
+// PRD FR-12: the account name always comes from the bank lookup on the SERVER, never from the browser.
+// Returns the bank's name for the account, or sends the error reply and returns null.
+async function lookUpName(req, res, b) {
+  try {
+    return (await checkAccount(req.user, { bankCode: b.bankCode, accountNumber: b.accountNumber })).accountName;
+  } catch (err) {
+    if (err instanceof TransferError) { res.status(err.status).json({ errors: [err.message] }); return null; }
+    throw err;
+  }
+}
+
 // ---- POST /api/beneficiaries: save a beneficiary (this does NOT send any money)
-router.post("/", async (req, res) => {
-  const parsed = beneficiarySchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
-  const b = parsed.data;
+router.post("/", async (req, res, next) => {
+  try {
+    const parsed = beneficiarySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+    const b = parsed.data;
+    b.accountName = await lookUpName(req, res, b);
+    if (!b.accountName) return;
 
-  const inserted = await pool.query(
-    `INSERT INTO beneficiaries (user_id, name, category, bank_code, bank_name, account_number, account_name, narration)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [req.user.id, b.name, b.category, b.bankCode, b.bankName, b.accountNumber, b.accountName ?? null, b.narration ?? null]
-  );
-  const id = inserted.rows[0].id;
+    const inserted = await pool.query(
+      `INSERT INTO beneficiaries (user_id, name, category, bank_code, bank_name, account_number, account_name, narration)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [req.user.id, b.name, b.category, b.bankCode, b.bankName, b.accountNumber, b.accountName ?? null, b.narration ?? null]
+    );
+    const id = inserted.rows[0].id;
 
-  await pool.query(
-    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.create', 'beneficiary', $2)",
-    [req.user.id, id]
-  );
-  const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, id]);
-  res.status(201).json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+    await pool.query(
+      "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.create', 'beneficiary', $2)",
+      [req.user.id, id]
+    );
+    const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, id]);
+    res.status(201).json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---- GET /api/beneficiaries: list MY beneficiaries
@@ -107,27 +125,44 @@ router.get("/:id/account-number", async (req, res) => {
   res.json({ accountNumber: result.rows[0].account_number });
 });
 
-// ---- PUT /api/beneficiaries/:id: edit one of MY beneficiaries
-router.put("/:id", async (req, res) => {
-  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Beneficiary not found."] });
-  const parsed = beneficiarySchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
-  const b = parsed.data;
+// ---- PUT /api/beneficiaries/:id: edit one of MY beneficiaries.
+// If the bank or account number changed, the new account is checked with the bank again (PRD FR-12).
+router.put("/:id", async (req, res, next) => {
+  try {
+    if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Beneficiary not found."] });
+    const parsed = beneficiarySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+    const b = parsed.data;
 
-  const updated = await pool.query(
-    `UPDATE beneficiaries
-     SET name = $3, category = $4, bank_code = $5, bank_name = $6, account_number = $7, account_name = $8, narration = $9
-     WHERE id = $1 AND user_id = $2 AND archived_at IS NULL RETURNING id`,
-    [req.params.id, req.user.id, b.name, b.category, b.bankCode, b.bankName, b.accountNumber, b.accountName ?? null, b.narration ?? null]
-  );
-  if (updated.rows.length === 0) return res.status(404).json({ errors: ["Beneficiary not found."] });
+    const current = (await pool.query(
+      "SELECT bank_code, account_number, account_name FROM beneficiaries WHERE id = $1 AND user_id = $2 AND archived_at IS NULL",
+      [req.params.id, req.user.id]
+    )).rows[0];
+    if (!current) return res.status(404).json({ errors: ["Beneficiary not found."] });
+    if (current.bank_code !== b.bankCode || current.account_number !== b.accountNumber) {
+      b.accountName = await lookUpName(req, res, b);
+      if (!b.accountName) return;
+    } else {
+      b.accountName = current.account_name;   // unchanged account: keep the name the bank gave us
+    }
 
-  await pool.query(
-    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.update', 'beneficiary', $2)",
-    [req.user.id, req.params.id]
-  );
-  const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, req.params.id]);
-  res.json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+    const updated = await pool.query(
+      `UPDATE beneficiaries
+       SET name = $3, category = $4, bank_code = $5, bank_name = $6, account_number = $7, account_name = $8, narration = $9
+       WHERE id = $1 AND user_id = $2 AND archived_at IS NULL RETURNING id`,
+      [req.params.id, req.user.id, b.name, b.category, b.bankCode, b.bankName, b.accountNumber, b.accountName ?? null, b.narration ?? null]
+    );
+    if (updated.rows.length === 0) return res.status(404).json({ errors: ["Beneficiary not found."] });
+
+    await pool.query(
+      "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.update', 'beneficiary', $2)",
+      [req.user.id, req.params.id]
+    );
+    const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, req.params.id]);
+    res.json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---- DELETE /api/beneficiaries/:id: remove one of MY beneficiaries (PRD FR-12, 9.3)

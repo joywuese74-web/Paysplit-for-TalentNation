@@ -14,6 +14,7 @@ const querySchema = z.object({
   type: z.enum(TYPES).optional(),
   status: z.enum(["success", "pending", "awaiting_otp", "failed", "retrying"]).optional(),
   walletId: z.string().uuid().optional(),
+  beneficiaryId: z.string().uuid().optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),   // YYYY-MM-DD
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   search: z.string().trim().max(60).optional(),
@@ -57,6 +58,10 @@ router.get("/", async (req, res) => {
   if (q.type) add("e.type = ?", q.type);
   if (q.status) add("COALESCE(t.status, 'success') = ?", q.status);
   if (q.walletId) add("(fa.wallet_id = ? OR ta.wallet_id = ?)", q.walletId);
+  // A beneficiary's payouts, and any money returned when one of them failed (reversal:<transfer id>)
+  if (q.beneficiaryId) {
+    add("(t.beneficiary_id = ? OR e.reference IN (SELECT 'reversal:' || r.id FROM transfers r WHERE r.beneficiary_id = ?))", q.beneficiaryId);
+  }
   if (q.from) add("e.created_at >= (?::date AT TIME ZONE 'Africa/Lagos')", q.from);
   if (q.to) add("e.created_at < ((?::date + 1) AT TIME ZONE 'Africa/Lagos')", q.to);
   if (q.search) add("(e.description ILIKE ? OR e.reference ILIKE ?)", `%${q.search}%`);

@@ -137,17 +137,17 @@ export default function WalletDetail() {
           {activity.data && items.length === 0 && <p className="muted state-box">No activity here yet.</p>}
           {items.length > 0 && (
             <div className="table-wrap">
-              <table>
+              <table className="tx-table">
                 <thead><tr><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" className="num">Amount</th></tr></thead>
                 <tbody>
                   {items.map((t) => (
                     <tr key={t.id}>
-                      <td>{t.description}</td>
-                      <td>{shortDate(t.createdAt)}</td>
-                      <td><StatusPill status={t.status} /></td>
+                      <td className="c-main">{t.description}</td>
+                      <td className="c-sub">{shortDate(t.createdAt)}</td>
+                      <td className="c-status"><StatusPill status={t.status} /></td>
                       {t.from === w.name
-                        ? <td className="num bad">−{naira(t.amountKobo)}</td>
-                        : <td className="num good">+{naira(t.amountKobo)}</td>}
+                        ? <td className="num c-amount bad">−{naira(t.amountKobo)}</td>
+                        : <td className="num c-amount good">+{naira(t.amountKobo)}</td>}
                     </tr>
                   ))}
                 </tbody>

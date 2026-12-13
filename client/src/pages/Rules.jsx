@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams, useMatch } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams, useMatch } from "react-router-dom";
 import { api } from "../api";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../AuthContext";
 import { naira, shortDate, ruleAmount, calendarDate } from "../format";
 import RuleModal from "../components/RuleModal";
+import RuleHistoryModal from "../components/RuleHistoryModal";
 import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
 import ErrorList from "../components/ErrorList";
@@ -31,7 +32,7 @@ function RunNow({ onDone }) {
   }
 
   return (
-    <article className="card">
+    <article className="card" id="run-now">
       <h2>Run Now</h2>
       {loading && <p className="muted">Checking for unsplit salary…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
@@ -198,12 +199,18 @@ function NextDates({ version }) {
 
 export default function Rules() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Coming from the dashboard's "Review & Run Now": scroll to the Run Now card
+  useEffect(() => {
+    if (location.hash === "#run-now") document.getElementById("run-now")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [location.hash]);
   const { id: editId } = useParams();
   const [params] = useSearchParams();
   const creating = Boolean(useMatch("/rules/new"));
   const [filter, setFilter] = useState("all");
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState([]);
+  const [historyOf, setHistoryOf] = useState(null);   // the rule whose history pop-up is open
   const path = filter === "all" ? "/api/rules" : `/api/rules?status=${filter}`;
   const { data, error, loading, reload } = useApi(`${path}${path.includes("?") ? "&" : "?"}v=${version}`);
   const all = useApi(`/api/rules?status=active&v=${version}`);
@@ -282,6 +289,7 @@ export default function Rules() {
                     {r.status !== "active" && <button type="button" className="btn-ghost" onClick={() => act(r, "activate")}>Activate</button>}
                     {r.status === "active" && <button type="button" className="btn-ghost" onClick={() => act(r, "pause")}>Pause</button>}
                     <Link to={`/rules/${r.id}/edit`} className="btn-ghost">Edit</Link>
+                    <button type="button" className="btn-ghost" onClick={() => setHistoryOf(r)}>History</button>
                     <button type="button" className="btn-ghost danger" onClick={() => act(r, "delete")}>Delete</button>
                   </div>
                 </li>
@@ -295,6 +303,7 @@ export default function Rules() {
       <SplitHistory version={version} />
 
       {(creating || editId) && <RuleModal key={editId || "new"} ruleId={editId} onDone={closeModal} />}
+      {historyOf && <RuleHistoryModal rule={historyOf} onClose={() => setHistoryOf(null)} />}
     </div>
   );
 }

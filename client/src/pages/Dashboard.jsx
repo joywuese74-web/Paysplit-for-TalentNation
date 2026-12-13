@@ -224,7 +224,7 @@ function RecentActivity() {
       {error && <ErrorBox error={error} onRetry={reload} />}
       {!loading && !error && (
         <div className="table-wrap">
-          <table>
+          <table className="tx-table">
             <thead>
               <tr><th scope="col">Destination / Rule</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" className="num">Amount</th></tr>
             </thead>
@@ -239,11 +239,11 @@ function RecentActivity() {
               )}
               {data.items.map((t) => (
                 <tr key={t.id}>
-                  <td>{t.description}<br /><small className="muted">{t.from} → {t.to}</small></td>
-                  <td>{typeLabel(t.type)}</td>
-                  <td>{shortDate(t.createdAt)}</td>
-                  <td><StatusPill status={t.status} /></td>
-                  <td className={`num ${t.type === "salary_in" ? "good" : ""}`}>{t.type === "salary_in" ? "+" : "−"}{naira(t.amountKobo)}</td>
+                  <td className="c-main">{t.description}<br /><small className="muted">{t.from} → {t.to}</small></td>
+                  <td className="c-hide">{typeLabel(t.type)}</td>
+                  <td className="c-sub">{shortDate(t.createdAt)}</td>
+                  <td className="c-status"><StatusPill status={t.status} /></td>
+                  <td className={`num c-amount ${t.type === "salary_in" ? "good" : ""}`}>{t.type === "salary_in" ? "+" : "−"}{naira(t.amountKobo)}</td>
                 </tr>
               ))}
             </tbody>
@@ -353,6 +353,22 @@ function OnboardingBanner({ onboarding, onOpen }) {
   );
 }
 
+// PRD FR-21: when salary has arrived but hasn't been split yet, offer Run Now right here.
+// The review and the confirm button are on the Split Rules page (nothing moves without a review).
+function RunNowBanner() {
+  const { data } = useApi("/api/splits/run-now");
+  if (!data?.available) return null;
+  return (
+    <section className="card run-now-banner" role="status">
+      <div>
+        <strong>{naira(data.preview.salaryKobo)} salary is waiting to be split</strong>
+        <small className="muted">Received {shortDate(data.receivedAt)}. Review where it would go, then confirm.</small>
+      </div>
+      <Link to="/rules#run-now" className="btn-primary">Review &amp; Run Now</Link>
+    </section>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -383,6 +399,7 @@ export default function Dashboard() {
 
       {d && (
         <Fragment key={refreshKey}>
+          <RunNowBanner />
           <SummaryCards d={d} hidden={hidden} onToggleHidden={() => setHidden(!hidden)} firstName={user.firstName} />
 
           <div className="grid-2">
