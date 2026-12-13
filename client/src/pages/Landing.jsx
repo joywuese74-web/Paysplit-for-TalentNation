@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import Logo from "../components/Logo";
@@ -10,6 +10,7 @@ import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
+const FLIP_EVERY_MS = 3 * 60 * 1000;   // the top design flips every 3 minutes
 const THEME_KEY = "paysplit_landing_theme";
 
 function Arrow() {
@@ -100,22 +101,22 @@ const GUIDES = [
 ];
 
 // The top bar's right side: theme switch + Login + Get Started (shared by both themes)
-function NavActions({ user, theme, toggleTheme, getStarted, openLogin }) {
+function NavActions({ user, theme, toggleTheme, getStarted, openLogin, design }) {
   return (
     <div className="lp-actions">
       <button type="button" className="lp-theme" onClick={toggleTheme}
         aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
         {theme === "dark" ? <SunIcon /> : <MoonIcon />}
       </button>
-      {!user && theme === "dark" && <button type="button" className="lpd-login" onClick={openLogin}>Login <Arrow /></button>}
-      <button type="button" className={theme === "dark" ? "lpd-btn" : "lp-btn"} onClick={getStarted}>{user ? "Dashboard" : "Get Started"} <Arrow /></button>
+      {!user && design === "laptop" && <button type="button" className="lpd-login" onClick={openLogin}>Login <Arrow /></button>}
+      <button type="button" className={design === "laptop" ? "lpd-btn" : "lp-btn"} onClick={getStarted}>{user ? "Dashboard" : "Get Started"} <Arrow /></button>
     </div>
   );
 }
 
-// LIGHT theme first screen: the Figma "Landing Page" frame with the three cards.
+// CARDS design: the Figma "Landing Page" frame with the three cards (light or dark colours, from the theme).
 // Everything inside .lp-stage is placed in % of the stage, which keeps the Figma frame's shape.
-function LightFirstScreen(props) {
+function CardsScreen(props) {
   const { user, getStarted, openLogin } = props;
   return (
     <div className="lp-first">
@@ -132,7 +133,7 @@ function LightFirstScreen(props) {
             <a href="#features">Features</a>
             <a href="#security">Security</a>
           </nav>
-          <NavActions {...props} />
+          <NavActions {...props} design="cards" />
         </header>
 
         <section className="lp-hero">
@@ -154,10 +155,10 @@ function LightFirstScreen(props) {
 // (same rule as the real dashboard: before 12 = morning, before 17 = afternoon, then evening).
 const LAPTOP_PICTURE = { "Good Morning": "/laptop-morning.webp", "Good Afternoon": "/laptop-afternoon.webp", "Good Evening": "/laptop-evening.webp" };
 
-// DARK theme first screen: the Figma dark frame with the laptop.
+// LAPTOP design: the Figma dark frame with the laptop (dark colours as in the Figma, or a light version).
 // One change from the Figma: Get Started / Login buttons instead of App Store / Google Play
 // badges, because PaySplit is a web app (there is no mobile app).
-function DarkFirstScreen(props) {
+function LaptopScreen(props) {
   const { user, getStarted, openLogin } = props;
   return (
     <div className="lp-first lpd">
@@ -172,7 +173,7 @@ function DarkFirstScreen(props) {
             <a href="#blog">Blog</a>
             <a href="#contact">Contact</a>
           </nav>
-          <NavActions {...props} />
+          <NavActions {...props} design="laptop" />
         </header>
 
         <section className="lpd-hero">
@@ -212,10 +213,34 @@ export default function Landing() {
   const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
   const firstProps = { user, theme, toggleTheme, getStarted, openLogin: () => open("login") };
 
+  // The two top designs take turns every 3 minutes. The flip waits while a pop-up (sign up, login…)
+  // is open, and doesn't happen while the tab isn't being looked at, so nobody is interrupted.
+  const [design, setDesign] = useState("cards");
+  const paused = Boolean(mode);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) setDesign((d) => (d === "cards" ? "laptop" : "cards"));
+    }, FLIP_EVERY_MS);
+    return () => clearTimeout(timer);
+  }, [design, paused]);
+
   return (
     <div className="lp" data-theme={theme}>
-      {/* FIRST SCREEN: each theme copies its own Figma frame (light = cards, dark = laptop) */}
-      {theme === "dark" ? <DarkFirstScreen {...firstProps} /> : <LightFirstScreen {...firstProps} />}
+      {/* FIRST SCREEN: the two Figma designs on the two sides of a card that flips every 3 minutes.
+          The theme (light/dark) is the visitor's choice and colours both sides. */}
+      <div className={`lp-flip show-${design}`}>
+        <div className="lp-flip-inner">
+          <div className="lp-face front" inert={design !== "cards"}><CardsScreen {...firstProps} /></div>
+          <div className="lp-face back" inert={design !== "laptop"}><LaptopScreen {...firstProps} /></div>
+        </div>
+        <div className="lp-flip-dots" role="group" aria-label="Choose the top design">
+          {["cards", "laptop"].map((d) => (
+            <button key={d} type="button" aria-pressed={design === d} onClick={() => setDesign(d)}
+              aria-label={d === "cards" ? "Show the cards design" : "Show the laptop design"} />
+          ))}
+        </div>
+      </div>
 
       <main>
         <section id="how" className="lp-section">

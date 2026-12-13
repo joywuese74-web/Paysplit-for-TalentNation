@@ -807,3 +807,43 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .empty-panel a.btn-primary, .empty-panel .btn-primary { color: #fff !important; text-decoration: none; }
 .onboard-panel .onboard-top svg { width: 76px; height: 76px; flex: none; }
 .onboard-panel .onboard-top h3 { font-size: 19px; line-height: 1.25; }
+
+/* ===== The flipping first screen: cards design on the front, laptop design on the back ===== */
+.lp-flip { position: relative; perspective: 2600px; }
+.lp-flip-inner { position: relative; height: calc(var(--s) / 1.52); transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.45, 0.1, 0.2, 1); }
+.lp-flip.show-laptop .lp-flip-inner { transform: rotateY(180deg); }
+.lp-face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.lp-face.back { transform: rotateY(180deg); }
+.lp-flip-dots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; }
+.lp-flip-dots button { width: 8px; height: 8px; padding: 0; border-radius: 4px; border: 0; cursor: pointer; background: rgba(100, 116, 139, 0.45); transition: width 0.2s; }
+.lp-flip-dots button[aria-pressed="true"] { width: 22px; background: var(--blue); }
+.lp-flip-dots button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+/* Visitors who prefer less motion get a gentle fade instead of a spin */
+@media (prefers-reduced-motion: reduce) {
+  .lp-flip-inner, .lp-flip.show-laptop .lp-flip-inner { transform: none; transition: none; }
+  .lp-face, .lp-face.back { transform: none; transition: opacity 0.4s; }
+  .lp-flip.show-cards .lp-face.back, .lp-flip.show-laptop .lp-face.front { opacity: 0; }
+}
+
+/* LAPTOP design in the LIGHT theme (the Figma frame is dark; this is its light version) */
+.lp[data-theme="light"] .lpd { background: var(--lp-bg); color: var(--lp-ink); }
+.lp[data-theme="light"] .lpd-glow { background: radial-gradient(closest-side, #8ccdfe, rgba(140, 205, 254, 0.55) 50%, transparent); }
+.lp[data-theme="light"] .lpd .lp-brand,
+.lp[data-theme="light"] .lpd-login,
+.lp[data-theme="light"] .lpd-hero h1 { color: var(--lp-ink); }
+.lp[data-theme="light"] .lpd .lp-links a { color: var(--lp-muted); }
+.lp[data-theme="light"] .lpd .lp-links a:hover { color: var(--lp-ink); }
+.lp[data-theme="light"] .lpd .lp-theme { background: #fff; border-color: var(--lp-line); color: var(--lp-ink); }
+.lp[data-theme="light"] .lpd-chip { background: #fff; color: var(--lp-ink); border-color: var(--lp-line); }
+.lp[data-theme="light"] .lpd-btn:focus-visible, .lp[data-theme="light"] .lpd-chip:focus-visible { outline-color: var(--blue); }
+
+/* Phones: no 3D, just show the current design */
+@media (max-width: 760px) {
+  .lp-flip-inner, .lp-flip.show-laptop .lp-flip-inner { height: auto; transform: none; transition: none; }
+  .lp-face, .lp-face.back { position: relative; transform: none; }
+  .lp-flip.show-cards .lp-face.back, .lp-flip.show-laptop .lp-face.front { display: none; }
+  .lp-flip-dots { bottom: 8px; }
+}
+.lp-flip-dots { left: auto; right: 3%; transform: none; bottom: 18px; }
+@media (max-width: 760px) { .lp-flip-dots { right: 50%; transform: translateX(50%); bottom: 8px; } }
