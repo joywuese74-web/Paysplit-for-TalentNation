@@ -808,22 +808,26 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .onboard-panel .onboard-top svg { width: 76px; height: 76px; flex: none; }
 .onboard-panel .onboard-top h3 { font-size: 19px; line-height: 1.25; }
 
-/* ===== The flipping first screen: cards design on the front, laptop design on the back ===== */
-.lp-flip { position: relative; perspective: 2600px; }
-.lp-flip-inner { position: relative; height: calc(var(--s) / 1.52); transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.45, 0.1, 0.2, 1); }
-.lp-flip.show-laptop .lp-flip-inner { transform: rotateY(180deg); }
-.lp-face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.lp-face.back { transform: rotateY(180deg); }
+/* ===== The swapping first screen: the cards design and the laptop design take turns.
+   The new one slides in from the right while the old one slides out to the left. ===== */
+.lp-flip { position: relative; }
+.lp-flip-inner { position: relative; height: calc(var(--s) / 1.52); overflow: hidden; }
+.lp-face { position: absolute; inset: 0; }
+.lp-face.out { visibility: hidden; }
+.lp-flip.moved .lp-face.in { animation: lp-swap-in 0.8s cubic-bezier(0.45, 0.1, 0.2, 1) both; }
+.lp-flip.moved .lp-face.out { animation: lp-swap-out 0.8s cubic-bezier(0.45, 0.1, 0.2, 1) both; }
+@keyframes lp-swap-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes lp-swap-out { from { transform: translateX(0); visibility: visible; } to { transform: translateX(-100%); visibility: hidden; } }
 .lp-flip-dots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; }
 .lp-flip-dots button { width: 8px; height: 8px; padding: 0; border-radius: 4px; border: 0; cursor: pointer; background: rgba(100, 116, 139, 0.45); transition: width 0.2s; }
 .lp-flip-dots button[aria-pressed="true"] { width: 22px; background: var(--blue); }
 .lp-flip-dots button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 
-/* Visitors who prefer less motion get a gentle fade instead of a spin */
+/* Visitors who prefer less motion get a gentle fade instead of a slide */
 @media (prefers-reduced-motion: reduce) {
-  .lp-flip-inner, .lp-flip.show-laptop .lp-flip-inner { transform: none; transition: none; }
-  .lp-face, .lp-face.back { transform: none; transition: opacity 0.4s; }
-  .lp-flip.show-cards .lp-face.back, .lp-flip.show-laptop .lp-face.front { opacity: 0; }
+  .lp-flip.moved .lp-face.in { animation: lp-fade-in 0.4s both; }
+  .lp-flip.moved .lp-face.out { animation: none; }
+  @keyframes lp-fade-in { from { opacity: 0; } to { opacity: 1; } }
 }
 
 /* LAPTOP design in the LIGHT theme (the Figma frame is dark; this is its light version) */
@@ -838,11 +842,11 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .lp[data-theme="light"] .lpd-chip { background: #fff; color: var(--lp-ink); border-color: var(--lp-line); }
 .lp[data-theme="light"] .lpd-btn:focus-visible, .lp[data-theme="light"] .lpd-chip:focus-visible { outline-color: var(--blue); }
 
-/* Phones: no 3D, just show the current design */
+/* Phones: the designs are stacked and taller, so only the current one is shown; it still slides in */
 @media (max-width: 760px) {
-  .lp-flip-inner, .lp-flip.show-laptop .lp-flip-inner { height: auto; transform: none; transition: none; }
-  .lp-face, .lp-face.back { position: relative; transform: none; }
-  .lp-flip.show-cards .lp-face.back, .lp-flip.show-laptop .lp-face.front { display: none; }
+  .lp-flip-inner { height: auto; }
+  .lp-face { position: relative; }
+  .lp-face.out, .lp-flip.moved .lp-face.out { display: none; }
   .lp-flip-dots { bottom: 8px; }
 }
 .lp-flip-dots { left: auto; right: 3%; transform: none; bottom: 18px; }

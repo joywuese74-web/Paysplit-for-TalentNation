@@ -10,7 +10,7 @@ import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
-const FLIP_EVERY_SECONDS = 60;   // the top design flips every 1 minute
+const SWAP_EVERY_SECONDS = 30;   // the top design swaps every 30 seconds
 const THEME_KEY = "paysplit_landing_theme";
 
 function Arrow() {
@@ -213,34 +213,39 @@ export default function Landing() {
   const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
   const firstProps = { user, theme, toggleTheme, getStarted, openLogin: () => open("login") };
 
-  // The two top designs take turns every minute. We count the seconds the page is actually on
-  // screen: the count waits while a pop-up (sign up, login…) is open or the tab is in the
-  // background, and carries on when the visitor comes back.
+  // The two top designs take turns every 30 seconds: the new one slides in from the right and
+  // pushes the old one out to the left. We count only the seconds the page is actually on screen:
+  // the count waits while a pop-up (sign up, login…) is open or the tab is in the background.
   const [design, setDesign] = useState("cards");
+  const [moved, setMoved] = useState(false);   // no slide animation on the very first view
   const paused = Boolean(mode);
+  function swapTo(next) {
+    setMoved(true);
+    setDesign(next);
+  }
   useEffect(() => {
     if (paused) return;
     let seconds = 0;
     const timer = setInterval(() => {
       if (document.hidden) return;   // not being looked at, so don't count this second
       seconds += 1;
-      if (seconds >= FLIP_EVERY_SECONDS) setDesign((d) => (d === "cards" ? "laptop" : "cards"));
+      if (seconds >= SWAP_EVERY_SECONDS) swapTo(design === "cards" ? "laptop" : "cards");
     }, 1000);
     return () => clearInterval(timer);   // a new design (or a pop-up) starts the count again
   }, [design, paused]);
 
   return (
     <div className="lp" data-theme={theme}>
-      {/* FIRST SCREEN: the two Figma designs on the two sides of a card that flips every minute.
+      {/* FIRST SCREEN: the two Figma designs on the two designs take turns, sliding in from the right every 30 seconds.
           The theme (light/dark) is the visitor's choice and colours both sides. */}
-      <div className={`lp-flip show-${design}`}>
+      <div className={`lp-flip show-${design}${moved ? " moved" : ""}`}>
         <div className="lp-flip-inner">
-          <div className="lp-face front" inert={design !== "cards"}><CardsScreen {...firstProps} /></div>
-          <div className="lp-face back" inert={design !== "laptop"}><LaptopScreen {...firstProps} /></div>
+          <div className={`lp-face ${design === "cards" ? "in" : "out"}`} inert={design !== "cards"}><CardsScreen {...firstProps} /></div>
+          <div className={`lp-face ${design === "laptop" ? "in" : "out"}`} inert={design !== "laptop"}><LaptopScreen {...firstProps} /></div>
         </div>
         <div className="lp-flip-dots" role="group" aria-label="Choose the top design">
           {["cards", "laptop"].map((d) => (
-            <button key={d} type="button" aria-pressed={design === d} onClick={() => setDesign(d)}
+            <button key={d} type="button" aria-pressed={design === d} onClick={() => { if (d !== design) swapTo(d); }}
               aria-label={d === "cards" ? "Show the cards design" : "Show the laptop design"} />
           ))}
         </div>
