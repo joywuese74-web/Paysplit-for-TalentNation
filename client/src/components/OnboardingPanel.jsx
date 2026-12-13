@@ -3,7 +3,7 @@ import ProgressRing from "./ProgressRing";
 import { CloseIcon } from "./Icons";
 
 // "Complete your account setup" (Figma): progress ring + the 3 onboarding steps
-export default function OnboardingPanel({ onboarding, onClose, onStartChecklist }) {
+export default function OnboardingPanel({ onboarding, onClose, onStartChecklist, onLogOut }) {
   const navigate = useNavigate();
   const { steps, percent } = onboarding;
 
@@ -41,6 +41,11 @@ export default function OnboardingPanel({ onboarding, onClose, onStartChecklist 
           </li>
         ))}
       </ul>
+      {onLogOut && (
+        <div className="onboard-foot">
+          <button type="button" className="link small" onClick={onLogOut}>Log out</button>
+        </div>
+      )}
     </div>
   );
 }

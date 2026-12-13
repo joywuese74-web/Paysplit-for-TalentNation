@@ -58,7 +58,7 @@ async function toMe(u) {
     salaryAccount: account
       ? { accountNumber: account.account_number, accountName: account.account_name, bankName: account.bank_name, status: account.status }
       : null,
-    onboarding: { steps, checklist, percent: Math.round((doneCount * 100) / 3), complete: doneCount === 3 },
+    onboarding: { steps, checklist, percent: Math.ceil((doneCount * 100) / 3), complete: doneCount === 3 },   // 34%, 67%, 100% (Figma)
   };
 }
 

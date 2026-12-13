@@ -95,11 +95,12 @@ router.get("/", async (req, res) => {
   });
 });
 
-// GET /api/dashboard/cashflow: last 6 months (Lagos time), money to wallets vs to beneficiaries
+// GET /api/dashboard/cashflow?months=6|12: the last 6 or 12 months (Lagos time), money to wallets vs to beneficiaries
 router.get("/cashflow", async (req, res) => {
+  const months = req.query.months === "6" ? 6 : 12;   // only these two choices, so it's safe to put in the SQL
   const result = await pool.query(
     `WITH months AS (
-       SELECT generate_series(${THIS_MONTH} - interval '5 months', ${THIS_MONTH}, interval '1 month') AS m
+       SELECT generate_series(${THIS_MONTH} - interval '${months - 1} months', ${THIS_MONTH}, interval '1 month') AS m
      )
      SELECT to_char(months.m, 'Mon YY') AS label,
             COALESCE(SUM(a.actual_kobo) FILTER (WHERE a.destination_type = 'wallet' AND a.status = 'success'), 0) AS wallets,

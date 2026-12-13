@@ -5,6 +5,7 @@ import { useApi } from "../hooks/useApi";
 import Logo from "./Logo";
 import Popover from "./Popover";
 import ProfileCard from "./ProfileCard";
+import OnboardingPanel from "./OnboardingPanel";
 import SignOutConfirm from "./SignOutConfirm";
 import NotificationsPanel from "./NotificationsPanel";
 import { BellIcon, SearchIcon } from "./Icons";
@@ -80,7 +81,15 @@ export default function AppLayout() {
         <Outlet />
       </main>
 
-      {panel === "profile" && (
+      {/* Until identity is verified, clicking your name shows what's left to do (Figma); afterwards, your profile card */}
+      {panel === "profile" && user.kycStatus !== "approved" && user.onboarding && (
+        <Popover label="Complete onboarding" onClose={close} wide>
+          <OnboardingPanel onboarding={user.onboarding} onClose={close}
+            onStartChecklist={() => navigate("/dashboard?setup=1")}
+            onLogOut={() => setPanel("signout")} />
+        </Popover>
+      )}
+      {panel === "profile" && (user.kycStatus === "approved" || !user.onboarding) && (
         <Popover label="Your account" onClose={close}>
           <ProfileCard user={user} onClose={close} onSignOut={() => setPanel("signout")}
             onViewProfile={() => { close(); navigate("/profile"); }} />

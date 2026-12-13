@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, PieChart, Pie, Cell, Legend } from "recharts";
+import { BarChart, CartesianGrid, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, PieChart, Pie, Cell } from "recharts";
 import { useAuth } from "../AuthContext";
 import { useApi } from "../hooks/useApi";
 import { naira, shortDate, calendarDate, greeting, longToday, maskAccount, typeLabel } from "../format";
@@ -34,8 +34,8 @@ function SummaryCards({ d, hidden, onToggleHidden, firstName }) {
   const account = d.salaryAccount?.status === "active" ? d.salaryAccount : null;
 
   return (
-    <section className="cards" aria-label="Summary">
-      <article className="card balance-card">
+    <section className="summary-row" aria-label="Summary">
+      <article className="balance-plain">
         <h2>Salary Account Balance</h2>
         <p className="big with-eye">
           {money(d.salaryBalanceKobo)}
@@ -93,7 +93,8 @@ function SummaryCards({ d, hidden, onToggleHidden, firstName }) {
 
 // ---- Bar chart: money to wallets (up) vs to beneficiaries (down), per month
 function CashFlowChart({ d }) {
-  const { data, error, loading, reload } = useApi("/api/dashboard/cashflow");
+  const [months, setMonths] = useState("12");
+  const { data, error, loading, reload } = useApi(`/api/dashboard/cashflow?months=${months}`);
   const rows = (data || []).map((r) => ({
     month: r.month,
     Wallets: r.walletsKobo / 100,
@@ -103,7 +104,7 @@ function CashFlowChart({ d }) {
 
   return (
     <article className="card chart-card">
-      <div className="card-head">
+      <div className="card-head wrap">
         <div>
           <h2>Salary Allocation & Split Cash Flow</h2>
           <p className="big">{naira(d.salaryReceivedThisMonthKobo)}</p>
@@ -116,19 +117,30 @@ function CashFlowChart({ d }) {
             )}
           </p>
         </div>
+        <div className="chart-controls">
+          <span className="legend-item"><span className="dot" style={{ background: "#0b9cf5" }} /> Wallets</span>
+          <span className="legend-item"><span className="dot" style={{ background: "#0f172a" }} /> Beneficiaries</span>
+          <label className="sr-only" htmlFor="cashflow-months">Period</label>
+          <select id="cashflow-months" className="period-select" value={months} onChange={(e) => setMonths(e.target.value)}>
+            <option value="12">Last 12 months</option>
+            <option value="6">Last 6 months</option>
+          </select>
+        </div>
       </div>
-      {loading && <p className="muted">Loading chart…</p>}
+      {loading && !data && <p className="muted">Loading chart…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
-      {!loading && !error && empty && <p className="muted state-box">No splits yet. Your monthly cash flow will appear here.</p>}
-      {!loading && !error && !empty && (
-        <div className="chart" role="img" aria-label="Monthly money sent to wallets and to beneficiaries">
+      {data && (
+        <div className="chart" role="img"
+          aria-label={empty ? "No money has been split yet" : "Monthly money sent to wallets and to beneficiaries"}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={rows} stackOffset="sign">
-              <XAxis dataKey="month" tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={(v) => naira(v * 100, { compact: true })} tickLine={false} axisLine={false} width={70} />
-              <Tooltip formatter={(v, name) => [naira(Math.abs(v) * 100), name]} />
+              <CartesianGrid vertical={false} stroke="#eef2f6" />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11 }} />
+              {/* with no data yet, show an empty ₦0–₦100K scale so the chart still looks like a chart (Figma) */}
+              <YAxis tickFormatter={(v) => naira(v * 100, { compact: true })} tickLine={false} axisLine={false} width={70}
+                domain={empty ? [0, 100000] : ["auto", "auto"]} />
+              {!empty && <Tooltip formatter={(v, name) => [naira(Math.abs(v) * 100), name]} />}
               <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
-              <Legend />
               <Bar dataKey="Wallets" stackId="a" fill="#0b9cf5" radius={[6, 6, 0, 0]} />
               <Bar dataKey="Beneficiaries" stackId="a" fill="#0f172a" radius={[6, 6, 0, 0]} />
             </BarChart>
@@ -155,30 +167,28 @@ function SalaryPartition({ d }) {
         <h2>Salary Partition</h2>
         <Link to="/rules" className="small">See rules ›</Link>
       </div>
-      {d.salaryReceivedThisMonthKobo === 0 ? (
-        <p className="muted state-box">No salary received this month yet.</p>
-      ) : (
-        <>
-          <div className="donut" role="img" aria-label={`Salary remaining ${naira(remaining)}, ${leftPercent}% left`}>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={parts} dataKey="value" innerRadius={62} outerRadius={82} startAngle={90} endAngle={-270} stroke="none">
-                  {parts.map((p) => <Cell key={p.name} fill={p.colour} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="donut-center">
-              <small>Salary Remaining</small>
-              <strong>{naira(remaining)}</strong>
-              <small className="good">{leftPercent}% left</small>
-            </div>
-          </div>
-          <div className="partition-legend">
-            <div><span className="dot" style={{ background: "#0b9cf5" }} /> {naira(d.toWalletsThisMonthKobo)} <small>Wallets</small></div>
-            <div><span className="dot" style={{ background: "#0f172a" }} /> {naira(d.toBeneficiariesThisMonthKobo)} <small>Beneficiaries</small></div>
-          </div>
-        </>
-      )}
+      {/* With no salary yet, the ring is all grey and shows ₦0 (Figma) */}
+      <div className="donut" role="img" aria-label={`Salary remaining ${naira(remaining)}, ${leftPercent}% left`}>
+        <ResponsiveContainer width="100%" height={200}>
+          <PieChart>
+            <Pie data={d.salaryReceivedThisMonthKobo === 0 ? [{ name: "Nothing yet", value: 1, colour: "#e2e8f0" }] : parts}
+              dataKey="value" innerRadius={62} outerRadius={82} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
+              {(d.salaryReceivedThisMonthKobo === 0 ? [{ name: "Nothing yet", colour: "#e2e8f0" }] : parts).map((p) => <Cell key={p.name} fill={p.colour} />)}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="donut-center">
+          <small>Salary Remaining</small>
+          <strong>{naira(remaining)}</strong>
+          <small className={d.salaryReceivedThisMonthKobo === 0 ? "muted" : "good"}>
+            {d.salaryReceivedThisMonthKobo === 0 ? "No salary yet this month" : `${leftPercent}% left`}
+          </small>
+        </div>
+      </div>
+      <div className="partition-legend">
+        <div><span className="dot" style={{ background: "#0b9cf5" }} /> {naira(d.toWalletsThisMonthKobo)} <small>Wallets</small></div>
+        <div><span className="dot" style={{ background: "#0f172a" }} /> {naira(d.toBeneficiariesThisMonthKobo)} <small>Beneficiaries</small></div>
+      </div>
     </article>
   );
 }
@@ -212,14 +222,21 @@ function RecentActivity() {
 
       {loading && <p className="muted">Loading activity…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
-      {!loading && !error && data.items.length === 0 && <p className="muted state-box">No transactions yet.</p>}
-      {!loading && !error && data.items.length > 0 && (
+      {!loading && !error && (
         <div className="table-wrap">
           <table>
             <thead>
               <tr><th scope="col">Destination / Rule</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" className="num">Amount</th></tr>
             </thead>
             <tbody>
+              {data.items.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="empty-row">
+                    <strong>No activity yet</strong>
+                    <small className="muted">{search || tab !== "all" ? "Nothing matches this filter." : "Activities will be displayed here."}</small>
+                  </td>
+                </tr>
+              )}
               {data.items.map((t) => (
                 <tr key={t.id}>
                   <td>{t.description}<br /><small className="muted">{t.from} → {t.to}</small></td>
@@ -253,7 +270,11 @@ function WalletsPanel() {
       {loading && <p className="muted">Loading wallets…</p>}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {!loading && !error && data.length === 0 && (
-        <p className="muted state-box">No wallets yet. <Link to="/wallets">Create your first wallet</Link></p>
+        <div className="empty-panel">
+          <strong>No wallet yet</strong>
+          <p className="muted small">You have no wallet to display yet.<br />Create a wallet.</p>
+          <Link to="/wallets?new=1" className="btn-primary btn-sm">Create Wallet</Link>
+        </div>
       )}
       {!loading && !error && data.length > 0 && (
         <ul className="wallet-list">
