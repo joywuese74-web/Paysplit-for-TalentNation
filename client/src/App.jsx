@@ -18,6 +18,7 @@ import AdminUserDetail from "./pages/admin/AdminUserDetail";
 import AdminTools from "./pages/admin/AdminTools";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminAdmins from "./pages/admin/AdminAdmins";
+import AdminSalaryPayments from "./pages/admin/AdminSalaryPayments";
 import Profile from "./pages/Profile";
 
 export default function App() {
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="users/:id" element={<AdminUserDetail />} />
         <Route path="reviews" element={<AdminTools />} />
         <Route path="admins" element={<AdminAdmins />} />
+        <Route path="salary-payments" element={<AdminSalaryPayments />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
 

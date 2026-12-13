@@ -189,6 +189,90 @@ router.get("/overview", async (req, res) => {
   });
 });
 
+// ---- Salary payments across the whole platform (PRD FR-31) ----
+const paymentFilters = z.object({
+  search: z.string().trim().max(60).catch(""),
+  status: z.enum(["", "confirmed", "pending", "failed"]).catch(""),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).catch(""),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).catch(""),
+});
+
+// GET /api/admin/salary-payments?search=&status=&from=&to=
+// Every salary payment, newest first. Dates are Lagos calendar days. Up to 200 rows.
+router.get("/salary-payments", async (req, res) => {
+  const f = paymentFilters.parse({
+    search: req.query.search ?? "", status: req.query.status ?? "", from: req.query.from ?? "", to: req.query.to ?? "",
+  });
+  const rows = (await pool.query(
+    `SELECT sp.id, sp.amount_kobo, sp.status, sp.source, sp.provider_reference,
+            COALESCE(sp.received_at, sp.created_at) AS paid_at,
+            p.id AS user_id, p.first_name, p.last_name, p.email,
+            e.status AS split_status, e.total_allocated_kobo, e.remaining_kobo
+     FROM salary_payments sp
+     JOIN profiles p ON p.id = sp.user_id
+     LEFT JOIN split_executions e ON e.salary_payment_id = sp.id
+     WHERE ($1 = '' OR p.first_name ILIKE '%' || $1 || '%' OR p.last_name ILIKE '%' || $1 || '%'
+                    OR p.email ILIKE '%' || $1 || '%' OR sp.provider_reference ILIKE '%' || $1 || '%')
+       AND ($2 = '' OR sp.status = $2)
+       AND ($3 = '' OR (COALESCE(sp.received_at, sp.created_at) AT TIME ZONE 'Africa/Lagos')::date >= $3::date)
+       AND ($4 = '' OR (COALESCE(sp.received_at, sp.created_at) AT TIME ZONE 'Africa/Lagos')::date <= $4::date)
+     ORDER BY paid_at DESC
+     LIMIT 200`,
+    [f.search, f.status, f.from, f.to]
+  )).rows;
+  res.json(rows.map((r) => ({
+    id: r.id, userId: r.user_id, userName: name(r), email: r.email,
+    amountKobo: Number(r.amount_kobo), status: r.status, source: r.source,
+    providerReference: r.provider_reference, paidAt: r.paid_at,
+    splitStatus: r.split_status,   // null = the salary was not split (e.g. no active rules)
+    allocatedKobo: r.total_allocated_kobo == null ? null : Number(r.total_allocated_kobo),
+    remainingKobo: r.remaining_kobo == null ? null : Number(r.remaining_kobo),
+  })));
+});
+
+// GET /api/admin/salary-payments/:id: one payment, its salary account and the split it triggered
+router.get("/salary-payments/:id", async (req, res) => {
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(404).json({ errors: ["Salary payment not found."] });
+  const sp = (await pool.query(
+    `SELECT sp.*, p.first_name, p.last_name, p.email, p.role,
+            a.account_number, a.account_name, a.bank_name
+     FROM salary_payments sp
+     JOIN profiles p ON p.id = sp.user_id
+     LEFT JOIN salary_accounts a ON a.user_id = sp.user_id
+     WHERE sp.id = $1`,
+    [req.params.id]
+  )).rows[0];
+  if (!sp) return res.status(404).json({ errors: ["Salary payment not found."] });
+
+  const execution = (await pool.query(
+    "SELECT id, trigger, status, total_allocated_kobo, remaining_kobo, created_at FROM split_executions WHERE salary_payment_id = $1",
+    [sp.id]
+  )).rows[0];
+  const allocations = execution ? (await pool.query(
+    `SELECT rule_name, destination_type, destination_name, method, value, priority,
+            requested_kobo, actual_kobo, status, skip_reason
+     FROM split_allocations WHERE execution_id = $1 ORDER BY priority, created_at`,
+    [execution.id]
+  )).rows : [];
+
+  res.json({
+    id: sp.id, amountKobo: Number(sp.amount_kobo), currency: sp.currency, status: sp.status, source: sp.source,
+    provider: sp.provider, providerReference: sp.provider_reference,
+    paidAt: sp.received_at || sp.created_at,
+    user: { id: sp.user_id, name: name(sp), email: sp.email, isCustomer: sp.role === "user" },
+    account: sp.account_number ? { number: sp.account_number, name: sp.account_name, bank: sp.bank_name } : null,
+    split: execution ? {
+      trigger: execution.trigger, status: execution.status, runAt: execution.created_at,
+      allocatedKobo: Number(execution.total_allocated_kobo), remainingKobo: Number(execution.remaining_kobo),
+      allocations: allocations.map((x) => ({
+        ruleName: x.rule_name, destinationType: x.destination_type, destinationName: x.destination_name,
+        method: x.method, value: Number(x.value), priority: x.priority,
+        requestedKobo: Number(x.requested_kobo), actualKobo: Number(x.actual_kobo), status: x.status, skipReason: x.skip_reason,
+      })),
+    } : null,
+  });
+});
+
 // GET /api/admin/users?search=: every user, with what the "Manage Users" table needs
 router.get("/users", async (req, res) => {
   const search = z.string().trim().max(60).catch("").parse(req.query.search ?? "");

@@ -57,7 +57,7 @@ export default function AdminOverview() {
               )}
             </article>
             <article className="card">
-              <div className="card-head"><h2>Recent Salary Payments</h2></div>
+              <div className="card-head"><h2>Recent Salary Payments</h2><Link to="/admin/salary-payments" className="small">See all ›</Link></div>
               {d.recentSalaries.length === 0 ? <p className="muted state-box">No salary payments yet.</p> : (
                 <ul className="admin-list">
                   {d.recentSalaries.map((s) => (

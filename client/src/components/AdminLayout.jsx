@@ -40,6 +40,7 @@ export default function AdminLayout() {
         <nav aria-label="Admin">
           <NavLink to="/admin" end>Overview</NavLink>
           <NavLink to="/admin/users">Manage Users</NavLink>
+          <NavLink to="/admin/salary-payments">Salary Payments</NavLink>
           <NavLink to="/admin/reviews">Reviews &amp; Tools</NavLink>
           <NavLink to="/admin/admins">Admins</NavLink>
           <NavLink to="/admin/settings">Settings</NavLink>

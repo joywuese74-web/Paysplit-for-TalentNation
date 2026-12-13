@@ -852,3 +852,8 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .lp-flip-dots { left: auto; right: 3%; transform: none; bottom: 18px; }
 @media (max-width: 760px) { .lp-flip-dots { right: 50%; transform: translateX(50%); bottom: 8px; } }
 .login-options.admin-forgot { justify-content: flex-end; margin-top: -4px; }
+/* Admin Salary Payments (FR-31) */
+.modal.payment-detail { max-width: 760px; text-align: left; }
+.payment-detail .big { font-size: 28px; font-weight: 700; margin: 0 0 8px; }
+.payment-detail code { font-size: 13px; word-break: break-all; }
+.filters .search-box { width: 100%; }
