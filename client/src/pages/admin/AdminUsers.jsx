@@ -6,6 +6,7 @@ import ErrorBox from "../../components/ErrorBox";
 import StatusPill from "../../components/StatusPill";
 import PaySalaryModal from "../../components/PaySalaryModal";
 import { SearchIcon } from "../../components/Icons";
+import Avatar from "../../components/Avatar";
 
 // Manage Users (Figma): every user, with a "Pay salary" test button for verified ones
 export default function AdminUsers() {
@@ -51,7 +52,12 @@ export default function AdminUsers() {
               <tbody>
                 {data.map((u) => (
                   <tr key={u.id}>
-                    <td><Link to={`/admin/users/${u.id}`} className="person-link"><strong>{u.name}</strong><small className="muted">{u.email}</small></Link></td>
+                    <td>
+                      <span className="person">
+                        <Avatar person={{ firstName: u.name.split(" ")[0], lastName: u.name.split(" ")[1], avatarUrl: u.avatarUrl }} size="sm" />
+                        <Link to={`/admin/users/${u.id}`} className="person-link"><strong>{u.name}</strong><small className="muted">{u.email}</small></Link>
+                      </span>
+                    </td>
                     <td><StatusPill status={u.kycStatus} /></td>
                     <td>{u.accountNumber ? <>{u.accountNumber}<br /><small className="muted">{u.bankName}</small></> : <span className="muted">–</span>}</td>
                     <td className="small">{u.walletsCount} wallet{u.walletsCount === 1 ? "" : "s"} · {u.activeRules} active rule{u.activeRules === 1 ? "" : "s"}</td>

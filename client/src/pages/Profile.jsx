@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { useApi } from "../hooks/useApi";
 import ErrorList from "../components/ErrorList";
+import Avatar from "../components/Avatar";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import { CopyIcon } from "../components/Icons";
 import { naira, toKobo, koboToInput, calendarDate, shortDate } from "../format";
@@ -55,11 +56,10 @@ export default function Profile() {
 // ---------- Left column ----------
 
 function ProfileSummary({ user }) {
-  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
   const memberSince = new Date(user.memberSince).toLocaleDateString("en-NG", { month: "long", year: "numeric" });
   return (
     <article className="card profile-summary">
-      <span className="avatar xl" aria-hidden="true">{initials}</span>
+      <ProfilePhoto user={user} />
       <h2 className="profile-name">{user.firstName} {user.lastName}</h2>
       <span className={`pill ${user.kycStatus === "approved" ? "pill-success" : "pill-in_review"}`}>
         {user.kycStatus === "approved" ? "✓ Verified" : "Not verified"}
@@ -70,6 +70,86 @@ function ProfileSummary({ user }) {
         <dt>Email</dt><dd className="break">{user.email}</dd>
       </dl>
     </article>
+  );
+}
+
+// Turn the chosen picture into a small square JPEG (the middle of the picture, 256 x 256)
+// before uploading, so it's about 15 KB however big the original was.
+function shrinkToSquare(file, size = 256) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unreadable")); };
+    img.src = url;
+  });
+}
+
+// Profile photo: choose a picture -> preview -> Save (or Cancel). Remove goes back to initials.
+function ProfilePhoto({ user }) {
+  const { reloadUser } = useAuth();
+  const [preview, setPreview] = useState(null);   // the shrunk picture waiting to be saved
+  const [errors, setErrors] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  async function choose(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";   // so choosing the same file again still works
+    if (!file) return;
+    setErrors([]);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return setErrors(["Please choose a JPG, PNG or WebP image."]);
+    if (file.size > 5 * 1024 * 1024) return setErrors(["That picture is bigger than 5 MB. Please choose a smaller one."]);
+    try {
+      setPreview(await shrinkToSquare(file));
+    } catch {
+      setErrors(["We couldn't read that picture. Please try another one."]);
+    }
+  }
+
+  async function save(method, body) {
+    setErrors([]);
+    setBusy(true);
+    try {
+      await api("/api/me/avatar", { method, body });
+      await reloadUser();
+      setPreview(null);
+    } catch (err) {
+      setErrors(err.messages || ["Couldn't save your photo. Please try again."]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="profile-photo">
+      <Avatar person={preview ? { ...user, avatarUrl: preview } : user} size="xl" />
+      {preview ? (
+        <div className="photo-actions">
+          <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => save("PUT", { image: preview })}>{busy ? "Saving…" : "Save photo"}</button>
+          <button type="button" className="btn-outline btn-sm" disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+        </div>
+      ) : (
+        <div className="photo-actions">
+          {/* the real file input is hidden; the label is the visible, keyboard-friendly button */}
+          <label className="btn-outline btn-sm photo-upload">
+            {user.avatarUrl ? "Change photo" : "Upload photo"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} className="sr-only" />
+          </label>
+          {user.avatarUrl && (
+            <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => save("DELETE")}>Remove</button>
+          )}
+        </div>
+      )}
+      <ErrorList errors={errors} />
+    </div>
   );
 }
 

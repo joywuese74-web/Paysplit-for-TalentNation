@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CloseIcon, CopyIcon } from "./Icons";
+import Avatar from "./Avatar";
 
 // Opens from the photo + name in the top bar (Figma "profile" modal)
 export default function ProfileCard({ user, onClose, onSignOut, onViewProfile }) {
   const [copied, setCopied] = useState(false);
   const account = user.salaryAccount?.status === "active" ? user.salaryAccount : null;
-  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
 
   async function copyNumber() {
     try {
@@ -21,7 +21,7 @@ export default function ProfileCard({ user, onClose, onSignOut, onViewProfile })
   return (
     <div className="profile-card">
       <div className="pc-head">
-        <span className="avatar lg" aria-hidden="true">{initials}</span>
+        <Avatar person={user} size="lg" />
         <div>
           <strong>{user.firstName} {user.lastName}</strong>
           <small className={user.kycStatus === "approved" ? "good" : "muted"}>

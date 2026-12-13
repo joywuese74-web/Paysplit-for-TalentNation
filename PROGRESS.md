@@ -1,7 +1,7 @@
 # PaySplit – progress log
 
 ## Done (backend)
-- Express API + Supabase Postgres; migrations `001`–`007` in `server/src/db/migrations/`
+- Express API + Supabase Postgres; migrations `001`–`008` in `server/src/db/migrations/`
 - Split engine (`core/splitEngine.js`) + double-entry ledger (`core/ledger.js`), dates in Lagos time; 43 tests (`npm test`)
 - Auth: Supabase Auth, 6-digit email code (Brevo SMTP), resend, refresh tokens, forgot/reset and change password, rate limiting, audit log
 - Guards: requireAuth (401), requireKyc (403), requireAdmin (403); roles re-read on every request
@@ -13,6 +13,7 @@
 - Notifications (in-app) + transactional emails through Brevo (outbox worker, preferences, monthly summaries)
 - Admin: overview, users, user detail, salary payments, pay-in preview and run history, KYC reviews, webhook log, admins (give/remove by email), settings
 - Unverified sign-ups removed after 7 days
+- Profile photos (resized in the browser, stored as a small data URL, audit-logged)
 
 ## Done (frontend)
 - Figma landing page (two designs that swap every 30 s, light/dark), sign-up/verify/login/forgot pop-ups, welcome and onboarding
@@ -32,4 +33,4 @@ One GitHub issue per piece of work, closed by the commit that did it (Issues →
 
 ## Next
 - Demo video
-- Next version: employer codes, going live with Monnify, more countries, SMS, profile photos, tiered accounts
+- Next version: employer codes, going live with Monnify, more countries, SMS, tiered accounts

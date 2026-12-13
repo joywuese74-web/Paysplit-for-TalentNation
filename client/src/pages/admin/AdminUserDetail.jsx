@@ -6,6 +6,7 @@ import { walletColour } from "../../constants";
 import ErrorBox from "../../components/ErrorBox";
 import StatusPill from "../../components/StatusPill";
 import PaySalaryModal from "../../components/PaySalaryModal";
+import Avatar from "../../components/Avatar";
 
 const TABS = [
   ["transactions", "Transactions"], ["split", "Split"], ["wallets", "Wallets"],
@@ -29,7 +30,7 @@ export default function AdminUserDetail() {
       <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/admin/users">Manage Users</Link> › <span>{name}</span></nav>
       <div className="page-head">
         <div className="person big-person">
-          <span className="avatar lg" aria-hidden="true">{p.firstName?.[0]}{p.lastName?.[0]}</span>
+          <Avatar person={p} size="lg" />
           <span>
             <h1>{name}</h1>
             <span className="muted">{p.email} · joined {shortDate(p.createdAt)}</span>

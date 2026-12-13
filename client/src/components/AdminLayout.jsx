@@ -5,6 +5,7 @@ import { api } from "../api";
 import Logo from "./Logo";
 import Popover from "./Popover";
 import SignOutConfirm from "./SignOutConfirm";
+import Avatar from "./Avatar";
 
 // The frame around every admin page: a sidebar on the left, the page on the right.
 // Only admins get in; everyone else is sent to the admin sign-in page.
@@ -46,7 +47,7 @@ export default function AdminLayout() {
           <NavLink to="/admin/settings">Settings</NavLink>
         </nav>
         <div className="admin-me">
-          <span className="avatar" aria-hidden="true">{user.firstName?.[0]}{user.lastName?.[0]}</span>
+          <Avatar person={user} />
           <span><strong>{user.firstName}</strong><small>{user.email}</small></span>
         </div>
         <button type="button" className="btn-glass" onClick={() => setConfirming(true)}>Sign out of admin</button>

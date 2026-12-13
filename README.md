@@ -94,7 +94,7 @@ To see onboarding, **create a new account**: email code → profile → identity
   | Monthly split summary (sent from the admin area) | Yes |
 
   The same event is never emailed twice, and an email problem never changes a salary, split or transfer.
-- Profile & Settings: personal details (a name verified with BVN/NIN is locked), salary income and payday, salary account, notification switches, password.
+- Profile & Settings: **profile photo** (upload, change or remove; shrunk to a small square in the browser before upload, shown in the top bar, profile card and admin pages, initials otherwise), personal details (a name verified with BVN/NIN is locked), salary income and payday, salary account, notification switches, password.
 
 **Admin area** (FR-29 to FR-33), separate sign-in at `/admin/login`
 - **Overview**: total, verified and pending users, and total confirmed salary.
@@ -176,8 +176,8 @@ git clone https://github.com/joywuese74-web/Paysplit-for-TalentNation.git
 cd Paysplit-for-TalentNation
 ```
 
-**1. Database.** In the Supabase SQL Editor, run every file in `server/src/db/migrations/` in order, `001` to `007`:
-`001_init`, `002_new_user_trigger`, `003_kyc_checks`, `004_wallet_transfers`, `005_onboarding`, `006_profile_settings`, `007_emails`. Each later file is safe to run twice.
+**1. Database.** In the Supabase SQL Editor, run every file in `server/src/db/migrations/` in order, `001` to `008`:
+`001_init`, `002_new_user_trigger`, `003_kyc_checks`, `004_wallet_transfers`, `005_onboarding`, `006_profile_settings`, `007_emails`, `008_profile_photo`. Each later file is safe to run twice.
 
 **2. API.**
 ```bash
@@ -244,7 +244,7 @@ All routes except auth and webhooks need `Authorization: Bearer <token>`. Admin 
 | Area | Routes |
 |---|---|
 | Auth | `POST /api/auth/signup`, `/verify-email`, `/resend-code`, `/login`, `/refresh`, `/forgot-password`, `/reset-password`, `/change-password` |
-| Me | `GET /api/me`, `PUT /api/me/profile`, `/details`, `/income`, `/notifications` |
+| Me | `GET /api/me`, `PUT /api/me/profile`, `/details`, `/income`, `/notifications`, `PUT/DELETE /api/me/avatar` |
 | Notifications | `GET /api/notifications`, `POST /api/notifications/:id/read`, `/read-all` |
 | KYC | `GET /api/kyc`, `POST /api/kyc/identity`, `/selfie`, `/salary-account` |
 | Wallets | `GET/POST /api/wallets`, `GET/PUT/DELETE /api/wallets/:id`, `POST /api/wallets/:id/move` |
@@ -276,7 +276,7 @@ All routes except auth and webhooks need `Authorization: Bearer <token>`. Admin 
 
 - **Employer codes.** Each employer gets a code; people can only sign up with a valid code and are linked to that employer, whose admin sees and pays only their own staff. This keeps out sign-ups that never use the platform and turns PaySplit into a tool companies roll out to their employees. It needs an `employers` table, a code on sign-up and admin pages filtered by employer.
 - **Going live:** Monnify business activation, transfer OTP switched off, and a fixed IP address for transfers (Monnify only accepts live transfers from whitelisted IPs).
-- More countries through the region router, SMS alerts, profile photos, and CBN-style **tiered accounts** with limits that rise as more identity is verified.
+- More countries through the region router, SMS alerts, and CBN-style **tiered accounts** with limits that rise as more identity is verified.
 
 ---
 

@@ -5,6 +5,7 @@ import { useApi } from "../hooks/useApi";
 import Logo from "./Logo";
 import Popover from "./Popover";
 import ProfileCard from "./ProfileCard";
+import Avatar from "./Avatar";
 import OnboardingPanel from "./OnboardingPanel";
 import SignOutConfirm from "./SignOutConfirm";
 import NotificationsPanel from "./NotificationsPanel";
@@ -17,7 +18,6 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const [panel, setPanel] = useState(null);   // "profile" | "signout" | "notifications" | null
   const notifications = useApi("/api/notifications");
-  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
   // In-app alerts can be turned off in Profile & Settings: then there's no red count (the list is still there)
   const unread = user.notifyInApp === false ? 0 : notifications.data?.unreadCount || 0;
 
@@ -71,7 +71,7 @@ export default function AppLayout() {
             {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
           </button>
           <button type="button" className="user-chip" onClick={() => setPanel("profile")} aria-haspopup="dialog">
-            <span className="avatar" aria-hidden="true">{initials}</span>
+            <Avatar person={user} />
             <span className="user-name">{user.firstName}</span>
           </button>
         </div>

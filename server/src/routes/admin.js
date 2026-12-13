@@ -380,7 +380,7 @@ router.get("/salary-payments/:id", async (req, res) => {
 router.get("/users", async (req, res) => {
   const search = z.string().trim().max(60).catch("").parse(req.query.search ?? "");
   const rows = (await pool.query(
-    `SELECT p.id, p.first_name, p.last_name, p.email, p.kyc_status, p.created_at,
+    `SELECT p.id, p.first_name, p.last_name, p.email, p.kyc_status, p.created_at, p.avatar,
             a.account_number, a.bank_name,
             (SELECT COUNT(*) FROM wallets w WHERE w.user_id = p.id AND w.archived_at IS NULL) AS wallets,
             (SELECT COUNT(*) FROM split_rules r WHERE r.user_id = p.id AND r.status = 'active' AND r.deleted_at IS NULL) AS active_rules,
@@ -397,7 +397,7 @@ router.get("/users", async (req, res) => {
   )).rows;
   res.json(rows.map((u) => ({
     id: u.id, name: name(u), email: u.email, kycStatus: u.kyc_status, createdAt: u.created_at,
-    accountNumber: u.account_number, bankName: u.bank_name,
+    avatarUrl: u.avatar || null, accountNumber: u.account_number, bankName: u.bank_name,
     walletsCount: Number(u.wallets), activeRules: Number(u.active_rules),
     lastSalaryAt: u.last_salary_at, paidThisMonth: u.paid_this_month,
   })));
@@ -445,7 +445,8 @@ router.get("/users/:id", async (req, res) => {
   const a = account.rows[0];
   res.json({
     profile: {
-      id: u.id, firstName: u.first_name, lastName: u.last_name, email: u.email, phone: u.phone, country: u.country,
+      id: u.id, firstName: u.first_name, lastName: u.last_name, avatarUrl: u.avatar || null,
+      email: u.email, phone: u.phone, country: u.country,
       kycStatus: u.kyc_status, kycMethod: u.kyc_method, employer: u.employer,
       monthlySalaryKobo: u.monthly_salary_kobo === null ? null : Number(u.monthly_salary_kobo),
       expectedSalaryDay: u.expected_salary_day, createdAt: u.created_at,

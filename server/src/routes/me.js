@@ -40,6 +40,7 @@ async function toMe(u) {
     id: u.id,
     firstName: u.first_name,
     lastName: u.last_name,
+    avatarUrl: u.avatar || null,   // profile photo, or null = show initials
     email: u.email,
     phone: u.phone,
     country: u.country,
@@ -120,6 +121,36 @@ router.put("/details", async (req, res) => {
   );
   await pool.query(
     "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.details', 'profile', $1)",
+    [req.user.id]
+  );
+  res.json(await toMe(updated.rows[0]));
+});
+
+// PUT /api/me/avatar { image }: set my profile photo.
+// The browser has already made it a small square JPEG/PNG/WebP; we only accept a real image
+// data URL and nothing bigger than ~150 KB, so nobody can store huge files or other content.
+const avatarSchema = z.object({
+  image: z.string()
+    .max(200_000, "That photo is too big. Please choose a smaller one.")
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/, "Please choose a JPG, PNG or WebP image."),
+});
+
+router.put("/avatar", async (req, res) => {
+  const parsed = avatarSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: parsed.error.issues.map((i) => i.message) });
+  const updated = await pool.query("UPDATE profiles SET avatar = $2 WHERE id = $1 RETURNING *", [req.user.id, parsed.data.image]);
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.photo_changed', 'profile', $1)",
+    [req.user.id]
+  );
+  res.json(await toMe(updated.rows[0]));
+});
+
+// DELETE /api/me/avatar: remove my profile photo (back to initials)
+router.delete("/avatar", async (req, res) => {
+  const updated = await pool.query("UPDATE profiles SET avatar = NULL WHERE id = $1 RETURNING *", [req.user.id]);
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'profile.photo_removed', 'profile', $1)",
     [req.user.id]
   );
   res.json(await toMe(updated.rows[0]));

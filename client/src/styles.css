@@ -893,3 +893,9 @@ p.next-dates { display: block; }
   .tx-table td.empty-row { grid-column: 1 / -1; }
 }
 .run-now-banner a.btn-primary { color: #fff !important; text-decoration: none; }
+/* Profile photos */
+img.avatar-photo { object-fit: cover; background: #e2e8f0; padding: 0; }
+.profile-photo { display: grid; justify-items: center; gap: 10px; }
+.photo-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.photo-upload { cursor: pointer; position: relative; }
+.photo-upload:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
