@@ -7,6 +7,7 @@ const { handleMonnifyWebhook } = require("../services/webhookService");
 const kyc = require("../services/kycService");
 const roles = require("../services/adminRoleService");
 const { runSplit } = require("../core/splitEngine");
+const emails = require("../services/emailService");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);   // EVERY admin door: logged in AND an admin
@@ -145,6 +146,23 @@ router.get("/pay-in-runs", async (req, res) => {
     paymentId: r.payment_id,                 // null = the payment was never recorded
     paymentStatus: r.payment_status, splitStatus: r.split_status,
   })));
+});
+
+// POST /api/admin/monthly-summaries { month? }: send last month's split summary (PRD FR-24).
+// Safe to press twice: each user gets at most one summary per month. Default = last month (Lagos time).
+router.post("/monthly-summaries", async (req, res, next) => {
+  try {
+    const month = req.body?.month || emails.lastMonth();
+    if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ errors: ["Month must look like 2026-11"] });
+    const result = await emails.sendMonthlySummaries(month);
+    await pool.query(
+      "INSERT INTO audit_logs (actor_id, action, metadata) VALUES ($1, 'admin.monthly_summaries', $2)",
+      [req.user.id, result]
+    );
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/admin/webhook-events: the last 20 messages from Monnify (newest first)

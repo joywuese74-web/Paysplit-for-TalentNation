@@ -206,8 +206,8 @@ async function markSuccess(transferId) {
     if (!t) return;   // already settled earlier: do nothing
     if (t.allocation_id) await db.query("UPDATE split_allocations SET status = 'success' WHERE id = $1", [t.allocation_id]);
     await db.query(
-      "INSERT INTO notifications (user_id, type, title, body) VALUES ($1, 'transfer.success', 'Transfer sent', $2)",
-      [t.user_id, `${naira(Number(t.amount_kobo))} was sent successfully.`]
+      "INSERT INTO notifications (user_id, type, title, body, related_id) VALUES ($1, 'transfer.success', 'Transfer sent', $2, $3)",
+      [t.user_id, `${naira(Number(t.amount_kobo))} was sent successfully.`, t.id]
     );
   });
 }
@@ -242,8 +242,8 @@ async function markFailed(transferId, reason, reversed = false) {
       amountKobo: Number(t.amount_kobo),
     }));
     await db.query(
-      "INSERT INTO notifications (user_id, type, title, body) VALUES ($1, 'transfer.failed', 'Transfer failed', $2)",
-      [t.user_id, `${naira(Number(t.amount_kobo))} couldn't be sent and has been returned to ${where}.`]
+      "INSERT INTO notifications (user_id, type, title, body, related_id) VALUES ($1, 'transfer.failed', 'Transfer failed', $2, $3)",
+      [t.user_id, `${naira(Number(t.amount_kobo))} couldn't be sent and has been returned to ${where}.`, t.id]
     );
   });
 }

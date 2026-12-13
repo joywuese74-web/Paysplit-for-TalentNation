@@ -49,6 +49,7 @@ async function toMe(u) {
     // A short, friendly account ID for the profile card (not secret, not used for login)
     accountId: `PS-${u.id.slice(0, 8).toUpperCase()}`,
     notifyInApp: u.notify_in_app !== false,
+    notifyEmail: u.notify_email !== false,
     passwordChangedAt: u.password_changed_at || null,
     memberSince: u.created_at,
     expectedSalaryDay: u.expected_salary_day,
@@ -124,12 +125,22 @@ router.put("/details", async (req, res) => {
   res.json(await toMe(updated.rows[0]));
 });
 
-// PUT /api/me/notifications { inApp }: turn in-app alerts on or off
+// PUT /api/me/notifications { inApp?, email? }: turn in-app alerts and/or optional emails on or off.
+// Service emails (verification result, failed transfer) and security codes are always sent.
 router.put("/notifications", async (req, res) => {
-  const parsed = z.object({ inApp: z.boolean() }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ errors: ["inApp must be true or false"] });
+  const parsed = z.object({ inApp: z.boolean().optional(), email: z.boolean().optional() })
+    .refine((p) => p.inApp !== undefined || p.email !== undefined, { message: "Send inApp and/or email" })
+    .safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: ["inApp and email must be true or false"] });
+  const { inApp = null, email = null } = parsed.data;
   const updated = await pool.query(
-    "UPDATE profiles SET notify_in_app = $2 WHERE id = $1 RETURNING *", [req.user.id, parsed.data.inApp]
+    `UPDATE profiles SET notify_in_app = COALESCE($2, notify_in_app), notify_email = COALESCE($3, notify_email)
+     WHERE id = $1 RETURNING *`,
+    [req.user.id, inApp, email]
+  );
+  await pool.query(
+    "INSERT INTO audit_logs (actor_id, action, target_type, target_id, metadata) VALUES ($1, 'profile.notifications', 'profile', $1, $2)",
+    [req.user.id, { inApp, email }]
   );
   res.json(await toMe(updated.rows[0]));
 });

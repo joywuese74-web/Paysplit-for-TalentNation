@@ -868,3 +868,6 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .next-dates strong { font-size: 18px; }
 p.next-dates { display: block; }
 @media (max-width: 640px) { .next-dates { grid-template-columns: 1fr; } }
+/* Admin: monthly split summaries (FR-24) */
+.inline-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.inline-form .field { margin: 0; min-width: 0; }

@@ -169,6 +169,10 @@ async function checkSelfie(user, { method, idNumber, selfieImage }) {
         method, idNumber, step: "selfie", result: "failed", reason, confidence: result?.confidence ?? null,
       });
       await setStatus(db, user, "rejected", method, "kyc.rejected", { step: "selfie", confidence: result?.confidence ?? null });
+      await db.query(
+        "INSERT INTO notifications (user_id, type, title, body) VALUES ($1, 'kyc.rejected', $2, $3)",
+        [user.id, "Identity verification unsuccessful", "Your selfie didn't match the photo on your ID. You can try again from the Verification page."]
+      );
     });
     throw new KycError(422, `${reason} Try again facing the camera in good light, without glasses or a cap.`);
   }

@@ -266,10 +266,11 @@ function NotificationSettings({ user }) {
   const { reloadUser } = useAuth();
   const [errors, setErrors] = useState([]);
 
-  async function setInApp(value) {
+  // body = { inApp } or { email }
+  async function save(body) {
     setErrors([]);
     try {
-      await api("/api/me/notifications", { method: "PUT", body: { inApp: value } });
+      await api("/api/me/notifications", { method: "PUT", body });
       await reloadUser();
     } catch (err) {
       setErrors(err.messages || ["Couldn't save."]);
@@ -282,17 +283,18 @@ function NotificationSettings({ user }) {
       <ul className="setting-list">
         <li>
           <span><strong>In-app alerts</strong><small className="muted">Salary received, splits, transfers and verification updates</small></span>
-          <Toggle checked={user.notifyInApp} onChange={setInApp} label="In-app alerts" />
+          <Toggle checked={user.notifyInApp} onChange={(v) => save({ inApp: v })} label="In-app alerts" />
         </li>
-        <li className="soon">
-          <span><strong>Email alerts</strong><small className="muted">Coming soon</small></span>
-          <Toggle checked={false} onChange={() => {}} disabled label="Email alerts (coming soon)" />
+        <li>
+          <span><strong>Email updates</strong><small className="muted">Salary received, a receipt for each transfer, and a monthly split summary</small></span>
+          <Toggle checked={user.notifyEmail} onChange={(v) => save({ email: v })} label="Email updates" />
         </li>
         <li className="soon">
           <span><strong>SMS alerts</strong><small className="muted">Coming soon</small></span>
           <Toggle checked={false} onChange={() => {}} disabled label="SMS alerts (coming soon)" />
         </li>
       </ul>
+      <p className="muted tiny">Security codes, verification results and failed-transfer alerts are always emailed, because they affect your account.</p>
       <ErrorList errors={errors} />
     </article>
   );

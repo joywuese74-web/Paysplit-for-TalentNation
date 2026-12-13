@@ -153,6 +153,52 @@ function KycReviews() {
   );
 }
 
+// Monthly split summary emails (PRD FR-24). Each user gets at most one per month, so pressing twice is safe.
+function MonthlySummaries() {
+  const [month, setMonth] = useState("");   // empty = last month
+  const [result, setResult] = useState(null);
+  const [errors, setErrors] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  async function send(e) {
+    e.preventDefault();
+    setErrors([]);
+    setResult(null);
+    setBusy(true);
+    try {
+      setResult(await api("/api/admin/monthly-summaries", { method: "POST", body: month ? { month } : {} }));
+    } catch (err) {
+      setErrors(err.messages || ["Couldn't send the summaries."]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="card">
+      <h2>Monthly split summaries</h2>
+      <p className="muted small">
+        Sends each user who received salary that month one summary (in-app and by email, if they have email updates on).
+        Users who already got that month's summary are skipped.
+      </p>
+      <form onSubmit={send} className="inline-form">
+        <label className="field"><span>Month (leave empty for last month)</span>
+          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Sending…" : "Send summaries"}</button>
+      </form>
+      {result && (
+        <p className="form-info" role="status">
+          {result.month}: {result.sent} summar{result.sent === 1 ? "y" : "ies"} sent
+          {result.users > result.sent && ` (${result.users - result.sent} already had one)`}.
+          {result.users === 0 && " Nobody received salary that month."}
+        </p>
+      )}
+      <ErrorList errors={errors} />
+    </article>
+  );
+}
+
 // "Reviews & Tools": name-mismatch KYC reviews, the payment simulator and the webhook log
 export default function AdminTools() {
   const events = useApi("/api/admin/webhook-events");
@@ -168,6 +214,7 @@ export default function AdminTools() {
         <KycReviews />
         <SimulatePayment onDone={events.reload} />
       </div>
+      <MonthlySummaries />
       <WebhookEvents events={events} />
     </div>
   );
