@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams, useMatch } from "react-r
 import { api } from "../api";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../AuthContext";
-import { naira, shortDate, ruleAmount } from "../format";
+import { naira, shortDate, ruleAmount, calendarDate } from "../format";
 import RuleModal from "../components/RuleModal";
 import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
@@ -163,6 +163,39 @@ function Baseline({ version, colourOf }) {
   );
 }
 
+// ---- Next expected salary and split dates (PRD FR-08). Estimates from the payday the user set;
+// a split only ever runs after salary is actually confirmed, never just because the date arrives.
+function NextDates({ version }) {
+  const { data: d } = useApi(`/api/dashboard?v=${version}`);
+  if (!d) return null;
+  if (!d.expectedSalaryDay) {
+    return (
+      <p className="card next-dates muted small">
+        Set your payday to see when your next salary and split are expected. <Link to="/profile">Set payday</Link>
+      </p>
+    );
+  }
+  return (
+    <section className="card next-dates" aria-label="Next expected dates">
+      <div>
+        <small className="muted">Next expected salary</small>
+        <strong>{calendarDate(d.nextExpectedSalaryDate)}</strong>
+        <small className="muted">Estimate, from your payday (day {d.expectedSalaryDay})</small>
+      </div>
+      <div>
+        <small className="muted">Next expected split</small>
+        <strong>{d.nextSplitRunDate ? calendarDate(d.nextSplitRunDate) : "–"}</strong>
+        <small className="muted">{d.nextSplitRunDate ? "Runs only after salary is confirmed" : "Activate a rule to schedule splits"}</small>
+      </div>
+      <div>
+        <small className="muted">This month's salary</small>
+        <strong>{d.salaryStatusThisMonth === "received" ? <span className="pill pill-success">Received</span> : <span className="pill pill-pending">Still awaited</span>}</strong>
+        <small className="muted">{d.salaryStatusThisMonth === "received" ? "Confirmed in your salary account" : "No split has run for it yet"}</small>
+      </div>
+    </section>
+  );
+}
+
 export default function Rules() {
   const navigate = useNavigate();
   const { id: editId } = useParams();
@@ -212,6 +245,8 @@ export default function Rules() {
           <Link to="/rules/new" className="btn-primary">+ Create Rule</Link>
         </div>
       </div>
+
+      <NextDates version={version} />
 
       <Baseline version={version} colourOf={colourOf} />
 

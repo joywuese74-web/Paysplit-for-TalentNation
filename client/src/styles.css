@@ -862,3 +862,9 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .pay-salary .section-title small { font-weight: 400; }
 /* Remove a wallet / beneficiary (FR-09, FR-12) */
 .remove-points { padding-left: 18px; margin: 8px 0 4px; display: grid; gap: 4px; }
+/* Split Rules: next expected salary and split (FR-08) */
+.next-dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+.next-dates > div { display: grid; gap: 2px; }
+.next-dates strong { font-size: 18px; }
+p.next-dates { display: block; }
+@media (max-width: 640px) { .next-dates { grid-template-columns: 1fr; } }
