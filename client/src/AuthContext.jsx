@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
   async function resetPassword(form) {
     const session = await api("/api/auth/reset-password", { method: "POST", body: form });
     saveSession(session, false);
-    await loadMe();
+    return loadMe();   // the user, so the admin sign-in page can check the role
   }
 
   // Change password while logged in: the reply is a fresh session, so the user stays logged in

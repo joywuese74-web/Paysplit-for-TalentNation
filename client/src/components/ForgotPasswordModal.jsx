@@ -7,6 +7,7 @@ import { useAuth } from "../AuthContext";
 // Forgot password, in two steps:
 //   1. email  -> we email a 6-digit code
 //   2. code + new password + confirm -> password changed and you're logged in
+// Used by the landing page and by the admin sign-in page.
 export default function ForgotPasswordModal({ initialEmail = "", onClose, onDone, onBackToLogin }) {
   const { requestPasswordReset, resetPassword } = useAuth();
   const [step, setStep] = useState("email");
@@ -49,8 +50,8 @@ export default function ForgotPasswordModal({ initialEmail = "", onClose, onDone
     setErrors([]);
     setBusy(true);
     try {
-      await resetPassword({ email, code, password, confirmPassword });
-      onDone();
+      const me = await resetPassword({ email, code, password, confirmPassword });
+      onDone(me);
     } catch (err) {
       setErrors(err.messages || ["Something went wrong. Please try again."]);
     } finally {

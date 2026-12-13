@@ -851,3 +851,4 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 }
 .lp-flip-dots { left: auto; right: 3%; transform: none; bottom: 18px; }
 @media (max-width: 760px) { .lp-flip-dots { right: 50%; transform: translateX(50%); bottom: 8px; } }
+.login-options.admin-forgot { justify-content: flex-end; margin-top: -4px; }
