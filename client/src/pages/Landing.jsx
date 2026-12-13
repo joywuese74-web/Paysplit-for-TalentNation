@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import Logo from "../components/Logo";
+import { greeting } from "../format";
 import SignupModal from "../components/SignupModal";
 import VerifyModal from "../components/VerifyModal";
 import LoginModal from "../components/LoginModal";
@@ -92,6 +93,100 @@ const FEATURES = [
   ["Always in control", "Pause a rule, move money back to your salary account or send from a wallet whenever you need."],
 ];
 
+const GUIDES = [
+  ["Pay yourself first", "Put savings at priority 2, right after rent, so it's never the thing that gets skipped at month end."],
+  ["Percentages or fixed amounts?", "Use fixed amounts for bills that never change, and percentages for savings that should grow with your pay."],
+  ["Build an emergency wallet", "Aim for three months of expenses. A small percentage every payday gets you there without feeling it."],
+];
+
+// The top bar's right side: theme switch + Login + Get Started (shared by both themes)
+function NavActions({ user, theme, toggleTheme, getStarted, openLogin }) {
+  return (
+    <div className="lp-actions">
+      <button type="button" className="lp-theme" onClick={toggleTheme}
+        aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </button>
+      {!user && theme === "dark" && <button type="button" className="lpd-login" onClick={openLogin}>Login <Arrow /></button>}
+      <button type="button" className={theme === "dark" ? "lpd-btn" : "lp-btn"} onClick={getStarted}>{user ? "Dashboard" : "Get Started"} <Arrow /></button>
+    </div>
+  );
+}
+
+// LIGHT theme first screen: the Figma "Landing Page" frame with the three cards.
+// Everything inside .lp-stage is placed in % of the stage, which keeps the Figma frame's shape.
+function LightFirstScreen(props) {
+  const { user, getStarted, openLogin } = props;
+  return (
+    <div className="lp-first">
+      <div className="lp-stage">
+        <div className="lp-glow blue" aria-hidden="true" />
+        <div className="lp-glow dark" aria-hidden="true" />
+        <div className="lp-glow sheen" aria-hidden="true" />
+
+        <header className="lp-nav">
+          <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
+          <nav aria-label="Main" className="lp-links">
+            <a href="/" aria-current="page">Home</a>
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+            <a href="#security">Security</a>
+          </nav>
+          <NavActions {...props} />
+        </header>
+
+        <section className="lp-hero">
+          <h1>Manage Your Finances<br />Easier Than Ever</h1>
+          <p>Get a dedicated salary account. The moment your salary lands, PaySplit shares it into your wallets and bills automatically, by your rules.</p>
+          <div className="lp-hero-actions">
+            <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
+            {!user && <button type="button" className="lp-link" onClick={openLogin}>Login <Arrow /></button>}
+          </div>
+        </section>
+
+        <HeroCards />
+      </div>
+    </div>
+  );
+}
+
+// The laptop shows Joy's real PaySplit dashboard, in 3 versions so the greeting matches the time of day
+// (same rule as the real dashboard: before 12 = morning, before 17 = afternoon, then evening).
+const LAPTOP_PICTURE = { "Good Morning": "/laptop-morning.webp", "Good Afternoon": "/laptop-afternoon.webp", "Good Evening": "/laptop-evening.webp" };
+
+// DARK theme first screen: the Figma dark frame with the laptop.
+// One change from the Figma: Get Started / Login buttons instead of App Store / Google Play
+// badges, because PaySplit is a web app (there is no mobile app).
+function DarkFirstScreen(props) {
+  const { user, getStarted, openLogin } = props;
+  return (
+    <div className="lp-first lpd">
+      <div className="lp-stage">
+        <div className="lpd-glow" aria-hidden="true" />
+        <img className="lpd-laptop" src={LAPTOP_PICTURE[greeting()]} alt={`The PaySplit dashboard open on a laptop: "${greeting()}, Joy!"`} />
+
+        <header className="lp-nav lpd-nav">
+          <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
+          <nav aria-label="Main" className="lp-links">
+            <a href="#about">About PaySplit</a>
+            <a href="#blog">Blog</a>
+            <a href="#contact">Contact</a>
+          </nav>
+          <NavActions {...props} />
+        </header>
+
+        <section className="lpd-hero">
+          <h1>We automate<br />salary partitions<br />that ignite<br />financial clarity.</h1>
+          <div className="lpd-hero-actions">
+            <button type="button" className="lpd-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
+            {!user && <button type="button" className="lpd-chip" onClick={openLogin}>Login <Arrow /></button>}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -115,46 +210,12 @@ export default function Landing() {
   }
 
   const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
+  const firstProps = { user, theme, toggleTheme, getStarted, openLogin: () => open("login") };
 
   return (
     <div className="lp" data-theme={theme}>
-      {/* FIRST SCREEN: laid out exactly like the Figma frame. Everything inside .lp-stage is placed
-          in % of the stage, and the stage keeps the Figma's shape, so it looks the same on any laptop. */}
-      <div className="lp-first">
-        <div className="lp-stage">
-          <div className="lp-glow blue" aria-hidden="true" />
-          <div className="lp-glow dark" aria-hidden="true" />
-          <div className="lp-glow sheen" aria-hidden="true" />
-
-          <header className="lp-nav">
-            <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>
-            <nav aria-label="Main" className="lp-links">
-              <a href="/" aria-current="page">Home</a>
-              <a href="#how">How it works</a>
-              <a href="#features">Features</a>
-              <a href="#security">Security</a>
-            </nav>
-            <div className="lp-actions">
-              <button type="button" className="lp-theme" onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
-                {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-              </button>
-              <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Dashboard" : "Get Started"} <Arrow /></button>
-            </div>
-          </header>
-
-          <section className="lp-hero">
-            <h1>Manage Your Finances<br />Easier Than Ever</h1>
-            <p>Get a dedicated salary account. The moment your salary lands, PaySplit shares it into your wallets and bills automatically, by your rules.</p>
-            <div className="lp-hero-actions">
-              <button type="button" className="lp-btn" onClick={getStarted}>{user ? "Go to Dashboard" : "Get Started"} <Arrow /></button>
-              {!user && <button type="button" className="lp-link" onClick={() => open("login")}>Login <Arrow /></button>}
-            </div>
-          </section>
-
-          <HeroCards />
-        </div>
-      </div>
+      {/* FIRST SCREEN: each theme copies its own Figma frame (light = cards, dark = laptop) */}
+      {theme === "dark" ? <DarkFirstScreen {...firstProps} /> : <LightFirstScreen {...firstProps} />}
 
       <main>
         <section id="how" className="lp-section">
@@ -193,6 +254,29 @@ export default function Landing() {
             <li>Account numbers are masked unless you choose to show them</li>
             <li>Every action on your money is written to an audit log</li>
           </ul>
+        </section>
+
+        <section id="about" className="lp-section lp-about">
+          <p className="lp-eyebrow">About PaySplit</p>
+          <h2>For salary earners who want payday to run itself</h2>
+          <p>PaySplit gives you a dedicated salary account and splits every salary the moment it arrives: rent and bills first, then savings, then the people you support. You set the rules once; PaySplit follows them every month and keeps a record of every naira.</p>
+        </section>
+
+        <section id="blog" className="lp-section">
+          <p className="lp-eyebrow">Blog</p>
+          <h2>Short guides to splitting your salary</h2>
+          <ul className="lp-features">
+            {GUIDES.map(([title, text]) => (
+              <li key={title}><h3>{title}</h3><p>{text}</p></li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="contact" className="lp-section lp-about">
+          <p className="lp-eyebrow">Contact</p>
+          <h2>Questions about this build?</h2>
+          <p>PaySplit was built for the Talent Nation Build Practical and runs in sandbox mode. The code, setup guide and design decisions are on{" "}
+            <a href="https://github.com/joywuese74-web/Paysplit-for-TalentNation" target="_blank" rel="noreferrer">GitHub</a>.</p>
         </section>
 
         <section className="lp-cta">
