@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useApi } from "../hooks/useApi";
 import { naira, shortDate, ruleAmount, calendarDate } from "../format";
@@ -7,6 +7,7 @@ import { CATEGORY_COLOURS } from "../constants";
 import StatusPill from "../components/StatusPill";
 import ErrorBox from "../components/ErrorBox";
 import TransferList from "../components/TransferList";
+import RemoveConfirm from "../components/RemoveConfirm";
 import { CopyIcon, EyeIcon, EyeOffIcon } from "../components/Icons";
 
 // The account number: masked until "Show" is pressed (the server logs each reveal)
@@ -72,6 +73,8 @@ function LinkedRule({ ruleId, beneficiaryId }) {
 export default function BeneficiaryDetail() {
   const { id } = useParams();
   const { data: b, error, loading, reload } = useApi(`/api/beneficiaries/${id}`);
+  const [removing, setRemoving] = useState(false);
+  const navigate = useNavigate();
 
   if (loading) return <p className="page-loading">Loading beneficiary…</p>;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -89,7 +92,20 @@ export default function BeneficiaryDetail() {
             <span className="muted">{b.category} · added {shortDate(b.createdAt)}</span>
           </span>
         </div>
+        <button type="button" className="btn-outline danger" onClick={() => setRemoving(true)}>Remove</button>
       </div>
+
+      {removing && (
+        <RemoveConfirm
+          title={`Remove ${b.name}?`}
+          text="They will disappear from your beneficiaries and won't receive any more money from your splits."
+          onClose={() => setRemoving(false)}
+          onConfirm={async () => {
+            await api(`/api/beneficiaries/${b.id}`, { method: "DELETE" });
+            navigate("/wallets?tab=beneficiaries");
+          }}
+        />
+      )}
 
       <section className="cards three" aria-label="Summary">
         <article className="card">

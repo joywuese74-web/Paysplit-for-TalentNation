@@ -159,4 +159,50 @@ router.post("/:id/move", async (req, res, next) => {
   }
 });
 
+// ---- DELETE /api/wallets/:id: remove one of MY wallets (PRD FR-09, 9.3)
+// - only an EMPTY wallet with no transfer still in progress can be removed (money is never lost)
+// - its split rule is deleted too, so no future salary goes to it
+// - the wallet is ARCHIVED, not erased: all its past transactions stay in the history
+router.delete("/:id", async (req, res, next) => {
+  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Wallet not found."] });
+  try {
+    const problem = await withTransaction(async (client) => {
+      const wallet = (await client.query(
+        "SELECT id, name FROM wallets WHERE id = $1 AND user_id = $2 AND archived_at IS NULL FOR UPDATE",
+        [req.params.id, req.user.id]
+      )).rows[0];
+      if (!wallet) return { status: 404, message: "Wallet not found." };
+
+      const balance = Number((await client.query(
+        `SELECT COALESCE(SUM(l.amount_kobo), 0) AS kobo
+         FROM ledger_accounts a LEFT JOIN ledger_lines l ON l.account_id = a.id WHERE a.wallet_id = $1`,
+        [wallet.id]
+      )).rows[0].kobo);
+      if (balance !== 0) {
+        return { status: 409, message: "This wallet still has money in it. Move it to your salary account or send it out first, then remove the wallet." };
+      }
+      const inProgress = (await client.query(
+        "SELECT 1 FROM transfers WHERE wallet_id = $1 AND status IN ('pending', 'awaiting_otp', 'retrying') LIMIT 1",
+        [wallet.id]
+      )).rows.length > 0;
+      if (inProgress) return { status: 409, message: "A transfer from this wallet is still in progress. Try again when it has finished." };
+
+      await client.query(
+        "UPDATE split_rules SET deleted_at = now(), status = 'paused' WHERE wallet_id = $1 AND deleted_at IS NULL",
+        [wallet.id]
+      );
+      await client.query("UPDATE wallets SET archived_at = now() WHERE id = $1", [wallet.id]);
+      await client.query(
+        "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'wallet.remove', 'wallet', $2)",
+        [req.user.id, wallet.id]
+      );
+      return null;
+    });
+    if (problem) return res.status(problem.status).json({ errors: [problem.message] });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

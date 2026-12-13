@@ -860,3 +860,5 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .modal.pay-salary { max-width: 640px; text-align: left; }
 .pay-salary .confirm-amount, .pay-salary .center { text-align: center; }
 .pay-salary .section-title small { font-weight: 400; }
+/* Remove a wallet / beneficiary (FR-09, FR-12) */
+.remove-points { padding-left: 18px; margin: 8px 0 4px; display: grid; gap: 4px; }

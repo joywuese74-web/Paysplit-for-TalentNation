@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "../api";
 import { useApi } from "../hooks/useApi";
 import { naira, shortDate, ruleAmount } from "../format";
 import { walletColour } from "../constants";
@@ -9,6 +10,7 @@ import WalletForm from "../components/WalletForm";
 import SendMoneyModal from "../components/SendMoneyModal";
 import MoveToSalaryModal from "../components/MoveToSalaryModal";
 import TransferList from "../components/TransferList";
+import RemoveConfirm from "../components/RemoveConfirm";
 
 // The split rule that fills this wallet
 function LinkedRule({ ruleId, walletId }) {
@@ -39,6 +41,8 @@ export default function WalletDetail() {
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const navigate = useNavigate();
   const [history, setHistory] = useState("all");
   const [sentCount, setSentCount] = useState(0);   // bumps after a send, so the lists reload
   const { data: w, error, loading, reload } = useApi(`/api/wallets/${id}`);
@@ -68,6 +72,7 @@ export default function WalletDetail() {
         </div>
         <div className="wallet-hero-actions">
           <button type="button" className="btn-glass" onClick={() => setEditing(true)}>Edit</button>
+          <button type="button" className="btn-glass" onClick={() => setRemoving(true)}>Remove</button>
           <button type="button" className="btn-glass" disabled={w.balanceKobo <= 0} onClick={() => setMoving(true)}>Move to salary account</button>
           <button type="button" className="btn-white" disabled={w.balanceKobo <= 0} onClick={() => setSending(true)}>Send money</button>
         </div>
@@ -152,6 +157,18 @@ export default function WalletDetail() {
         </article>
       )}
 
+      {removing && (
+        <RemoveConfirm
+          title={`Remove ${w.name}?`}
+          text="The wallet will disappear from your wallets and can no longer receive money."
+          blockedReason={w.balanceKobo > 0 ? `${w.name} still has ${naira(w.balanceKobo)} in it. Move it to your salary account or send it out first, then remove the wallet.` : null}
+          onClose={() => setRemoving(false)}
+          onConfirm={async () => {
+            await api(`/api/wallets/${w.id}`, { method: "DELETE" });
+            navigate("/wallets");
+          }}
+        />
+      )}
       {moving && <MoveToSalaryModal wallet={w} onClose={() => setMoving(false)} onMoved={refresh} />}
       {sending && <SendMoneyModal wallet={w} onClose={() => setSending(false)} onSent={refresh} />}
       {editing && <WalletForm wallet={w} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}

@@ -1,6 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../db/pool");
+const { withTransaction } = require("../db/tx");
 const { nextExpectedDate } = require("../core/dates");
 const { requireAuth } = require("../middleware/auth");
 
@@ -127,6 +128,44 @@ router.put("/:id", async (req, res) => {
   );
   const result = await pool.query(`${BENEFICIARY_SELECT} AND b.id = $2`, [req.user.id, req.params.id]);
   res.json(toBeneficiary(result.rows[0], req.user.expected_salary_day));
+});
+
+// ---- DELETE /api/beneficiaries/:id: remove one of MY beneficiaries (PRD FR-12, 9.3)
+// - not while a transfer to them is still in progress
+// - their split rule is deleted too, so no future salary is sent to them
+// - the beneficiary is ARCHIVED, not erased: all past transfers stay in the history
+router.delete("/:id", async (req, res, next) => {
+  if (!idSchema.safeParse(req.params.id).success) return res.status(404).json({ errors: ["Beneficiary not found."] });
+  try {
+    const problem = await withTransaction(async (client) => {
+      const b = (await client.query(
+        "SELECT id FROM beneficiaries WHERE id = $1 AND user_id = $2 AND archived_at IS NULL FOR UPDATE",
+        [req.params.id, req.user.id]
+      )).rows[0];
+      if (!b) return { status: 404, message: "Beneficiary not found." };
+
+      const inProgress = (await client.query(
+        "SELECT 1 FROM transfers WHERE beneficiary_id = $1 AND status IN ('pending', 'awaiting_otp', 'retrying') LIMIT 1",
+        [b.id]
+      )).rows.length > 0;
+      if (inProgress) return { status: 409, message: "A transfer to this beneficiary is still in progress. Try again when it has finished." };
+
+      await client.query(
+        "UPDATE split_rules SET deleted_at = now(), status = 'paused' WHERE beneficiary_id = $1 AND deleted_at IS NULL",
+        [b.id]
+      );
+      await client.query("UPDATE beneficiaries SET archived_at = now() WHERE id = $1", [b.id]);
+      await client.query(
+        "INSERT INTO audit_logs (actor_id, action, target_type, target_id) VALUES ($1, 'beneficiary.remove', 'beneficiary', $2)",
+        [req.user.id, b.id]
+      );
+      return null;
+    });
+    if (problem) return res.status(problem.status).json({ errors: [problem.message] });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
