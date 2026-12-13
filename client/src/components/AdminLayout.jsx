@@ -9,7 +9,7 @@ import SignOutConfirm from "./SignOutConfirm";
 // The frame around every admin page: a sidebar on the left, the page on the right.
 // Only admins get in; everyone else is sent to the admin sign-in page.
 export default function AdminLayout() {
-  const { user, loading, logout, reloadUser } = useAuth();
+  const { user, loading, reloadUser } = useAuth();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
 
@@ -26,9 +26,11 @@ export default function AdminLayout() {
   if (!user) return <Navigate to="/admin/login" replace />;
   if (user.role !== "admin") return <Navigate to="/dashboard" replace />;   // signed in, but not (or no longer) an admin
 
-  function signOut() {
-    logout();
-    navigate("/admin/login");
+  // Signing out of the ADMIN area only: you stay signed in and go back to your own dashboard.
+  // (To end your session completely, use Log Out from your profile.)
+  function leaveAdmin() {
+    setConfirming(false);
+    navigate("/dashboard");
   }
 
   return (
@@ -46,14 +48,17 @@ export default function AdminLayout() {
           <span className="avatar" aria-hidden="true">{user.firstName?.[0]}{user.lastName?.[0]}</span>
           <span><strong>{user.firstName}</strong><small>{user.email}</small></span>
         </div>
-        <button type="button" className="btn-glass" onClick={() => setConfirming(true)}>Sign Out</button>
+        <button type="button" className="btn-glass" onClick={() => setConfirming(true)}>Sign out of admin</button>
       </aside>
       <main className="admin-main">
         <Outlet />
       </main>
       {confirming && (
-        <Popover label="Sign out" onClose={() => setConfirming(false)}>
-          <SignOutConfirm onCancel={() => setConfirming(false)} onConfirm={signOut} />
+        <Popover label="Sign out of admin" onClose={() => setConfirming(false)}>
+          <SignOutConfirm onCancel={() => setConfirming(false)} onConfirm={leaveAdmin}
+            title="Sign out of the admin dashboard?"
+            text="You'll go back to your personal PaySplit dashboard and stay signed in there. You can return to the admin area from the Admin tab."
+            confirmLabel="Sign out of admin" />
         </Popover>
       )}
     </div>

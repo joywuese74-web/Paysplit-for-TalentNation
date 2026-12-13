@@ -31,8 +31,12 @@ export default function AdminSettings() {
             <button type="button" className="btn-outline btn-sm" onClick={() => setChanging(true)}>Change password</button>
           </li>
           <li>
-            <span><strong>Sign out</strong><small className="muted">End your admin session on this device.</small></span>
-            <button type="button" className="btn-outline btn-sm danger" onClick={() => { logout(); navigate("/admin/login"); }}>Sign Out</button>
+            <span><strong>Sign out of admin</strong><small className="muted">Go back to your personal dashboard. You stay signed in.</small></span>
+            <button type="button" className="btn-outline btn-sm" onClick={() => navigate("/dashboard")}>Sign out of admin</button>
+          </li>
+          <li>
+            <span><strong>Log out of PaySplit</strong><small className="muted">End your session on this device completely.</small></span>
+            <button type="button" className="btn-outline btn-sm danger" onClick={() => { logout(); window.location.assign("/"); }}>Log out</button>
           </li>
         </ul>
       </article>
