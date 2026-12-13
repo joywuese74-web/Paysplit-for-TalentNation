@@ -6,6 +6,7 @@ const monnify = require("../adapters/monnify");
 const { handleMonnifyWebhook } = require("../services/webhookService");
 const kyc = require("../services/kycService");
 const roles = require("../services/adminRoleService");
+const { runSplit } = require("../core/splitEngine");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);   // EVERY admin door: logged in AND an admin
@@ -68,6 +69,82 @@ router.post("/simulate-payment", async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/admin/pay-in-preview?email=&amountKobo=   (PRD FR-32)
+// Before a test pay-in: the user's salary account and ACTIVE split rules, in the order they run.
+// With an amount, it also works out what each rule would get (the same split engine as a real salary).
+router.get("/pay-in-preview", async (req, res) => {
+  const email = z.string().trim().toLowerCase().email().safeParse(req.query.email ?? "");
+  if (!email.success) return res.status(400).json({ errors: ["Enter the user's email"] });
+  const amount = z.coerce.number().int().positive().max(10_000_000_000).safeParse(req.query.amountKobo);
+
+  const u = (await pool.query(
+    `SELECT p.id, p.first_name, p.last_name, p.email, p.kyc_status, a.account_number, a.account_name, a.bank_name
+     FROM profiles p LEFT JOIN salary_accounts a ON a.user_id = p.id AND a.status = 'active'
+     WHERE p.email = $1`,
+    [email.data]
+  )).rows[0];
+  if (!u) return res.status(404).json({ errors: ["No user with that email."] });
+
+  const rules = (await pool.query(
+    `SELECT r.id, r.name, r.method, r.value, r.priority, r.created_at, COALESCE(w.name, b.name) AS destination,
+            CASE WHEN r.wallet_id IS NOT NULL THEN 'wallet' ELSE 'beneficiary' END AS destination_type
+     FROM split_rules r LEFT JOIN wallets w ON w.id = r.wallet_id LEFT JOIN beneficiaries b ON b.id = r.beneficiary_id
+     WHERE r.user_id = $1 AND r.status = 'active' AND r.deleted_at IS NULL
+     ORDER BY r.priority, r.created_at`,
+    [u.id]
+  )).rows;
+
+  let estimate = null;
+  if (amount.success) {
+    const split = runSplit(amount.data, rules.map((r) => ({
+      id: r.id, method: r.method, value: Number(r.value), priority: r.priority, createdAt: r.created_at,
+    })));
+    estimate = {
+      status: split.status, allocatedKobo: split.totalAllocated, remainingKobo: split.remaining,
+      allocations: split.allocations.map((a) => ({ ruleId: a.ruleId, requestedKobo: a.requested, actualKobo: a.actual, status: a.status, reason: a.reason })),
+    };
+  }
+
+  res.json({
+    user: { id: u.id, name: name(u), email: u.email },
+    eligible: u.kyc_status === "approved" && Boolean(u.account_number),
+    reason: u.kyc_status !== "approved" ? "The user hasn't finished identity verification."
+      : !u.account_number ? "The user has no active salary account yet." : null,
+    account: u.account_number ? { number: u.account_number, name: u.account_name, bank: u.bank_name } : null,
+    rules: rules.map((r) => ({
+      id: r.id, name: r.name, method: r.method, value: Number(r.value), priority: r.priority,
+      destinationName: r.destination, destinationType: r.destination_type,
+    })),
+    estimate,
+  });
+});
+
+// GET /api/admin/pay-in-runs: every test pay-in an admin has sent, newest first (PRD FR-32)
+// Each run is in the audit log (who, when, amount, reference); we join it to the salary payment and its split.
+router.get("/pay-in-runs", async (req, res) => {
+  const rows = (await pool.query(
+    `SELECT l.created_at, l.metadata->>'reference' AS reference, (l.metadata->>'amountKobo')::bigint AS amount_kobo,
+            ad.first_name AS admin_first, ad.last_name AS admin_last,
+            u.id AS user_id, u.first_name, u.last_name, u.email,
+            sp.id AS payment_id, sp.status AS payment_status, e.status AS split_status
+     FROM audit_logs l
+     LEFT JOIN profiles ad ON ad.id = l.actor_id
+     LEFT JOIN profiles u ON u.id = l.target_id
+     LEFT JOIN salary_payments sp ON sp.provider_reference = l.metadata->>'reference'
+     LEFT JOIN split_executions e ON e.salary_payment_id = sp.id
+     WHERE l.action = 'admin.simulate_payment'
+     ORDER BY l.created_at DESC
+     LIMIT 200`
+  )).rows;
+  res.json(rows.map((r) => ({
+    reference: r.reference, amountKobo: Number(r.amount_kobo), runAt: r.created_at,
+    adminName: `${r.admin_first || ""} ${r.admin_last || ""}`.trim() || "Unknown admin",
+    userId: r.user_id, userName: name(r), email: r.email,
+    paymentId: r.payment_id,                 // null = the payment was never recorded
+    paymentStatus: r.payment_status, splitStatus: r.split_status,
+  })));
 });
 
 // GET /api/admin/webhook-events: the last 20 messages from Monnify (newest first)
@@ -244,6 +321,13 @@ router.get("/salary-payments/:id", async (req, res) => {
   )).rows[0];
   if (!sp) return res.status(404).json({ errors: ["Salary payment not found."] });
 
+  // For a test pay-in: which admin sent it (from the audit log)
+  const sentBy = (await pool.query(
+    `SELECT ad.first_name, ad.last_name FROM audit_logs l JOIN profiles ad ON ad.id = l.actor_id
+     WHERE l.action = 'admin.simulate_payment' AND l.metadata->>'reference' = $1 LIMIT 1`,
+    [sp.provider_reference]
+  )).rows[0];
+
   const execution = (await pool.query(
     "SELECT id, trigger, status, total_allocated_kobo, remaining_kobo, created_at FROM split_executions WHERE salary_payment_id = $1",
     [sp.id]
@@ -259,6 +343,7 @@ router.get("/salary-payments/:id", async (req, res) => {
     id: sp.id, amountKobo: Number(sp.amount_kobo), currency: sp.currency, status: sp.status, source: sp.source,
     provider: sp.provider, providerReference: sp.provider_reference,
     paidAt: sp.received_at || sp.created_at,
+    sentBy: sentBy ? name(sentBy) : null,
     user: { id: sp.user_id, name: name(sp), email: sp.email, isCustomer: sp.role === "user" },
     account: sp.account_number ? { number: sp.account_number, name: sp.account_name, bank: sp.bank_name } : null,
     split: execution ? {
