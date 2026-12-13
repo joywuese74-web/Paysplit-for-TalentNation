@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import Logo from "../components/Logo";
-import { greeting } from "../format";
 import SignupModal from "../components/SignupModal";
 import VerifyModal from "../components/VerifyModal";
 import LoginModal from "../components/LoginModal";
@@ -150,10 +149,6 @@ function LightFirstScreen(props) {
   );
 }
 
-// The laptop shows Joy's real PaySplit dashboard, in 3 versions so the greeting matches the time of day
-// (same rule as the real dashboard: before 12 = morning, before 17 = afternoon, then evening).
-const LAPTOP_PICTURE = { "Good Morning": "/laptop-morning.webp", "Good Afternoon": "/laptop-afternoon.webp", "Good Evening": "/laptop-evening.webp" };
-
 // DARK theme first screen: the Figma dark frame with the laptop.
 // One change from the Figma: Get Started / Login buttons instead of App Store / Google Play
 // badges, because PaySplit is a web app (there is no mobile app).
@@ -163,7 +158,7 @@ function DarkFirstScreen(props) {
     <div className="lp-first lpd">
       <div className="lp-stage">
         <div className="lpd-glow" aria-hidden="true" />
-        <img className="lpd-laptop" src={LAPTOP_PICTURE[greeting()]} alt={`The PaySplit dashboard open on a laptop: "${greeting()}, Joy!"`} />
+        <img className="lpd-laptop" src="/laptop-dashboard.webp" alt="The PaySplit dashboard open on a laptop" />
 
         <header className="lp-nav lpd-nav">
           <a href="/" className="lp-brand"><Logo /> <span>Paysplit</span></a>

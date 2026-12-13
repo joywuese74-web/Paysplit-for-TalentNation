@@ -677,6 +677,34 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .lp-card-body strong { font-size: calc(var(--s) * 0.028); font-weight: 600; }
 .lp-card-number { letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
 
+/* ---- DARK theme first screen: the Figma dark frame (laptop) ---- */
+.lpd { background: #050607; color: #fff; }
+.lpd-glow { left: -25%; top: 35%; width: 85%; height: 110%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, #17507a, rgba(20, 64, 96, 0.6) 50%, transparent); }
+.lpd-laptop { left: 5.5%; top: 32.6%; width: 97%; height: auto; z-index: 0; pointer-events: none; user-select: none; }
+.lpd-nav { left: 3.7%; right: 1.8%; }
+.lpd .lp-brand { color: #fff; }
+.lpd .lp-links { left: 51%; gap: calc(var(--s) * 0.03); }
+.lpd .lp-links a { color: #e2e8f0; }
+.lpd .lp-links a:hover { color: #fff; }
+.lpd .lp-actions { gap: calc(var(--s) * 0.018); }
+.lpd .lp-theme { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: #fff; }
+.lpd-login { display: inline-flex; align-items: center; gap: calc(var(--s) * 0.006); background: none; border: 0; color: #fff; font: inherit; font-size: max(13px, calc(var(--s) * 0.0105)); cursor: pointer; }
+.lpd-btn { display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--s) * 0.006); background: #33a7f5; color: #fff; border: 0;
+  border-radius: calc(var(--s) * 0.006); height: calc(var(--s) * 0.041); min-height: 38px; padding: 0 max(14px, calc(var(--s) * 0.013));
+  font: inherit; font-weight: 500; font-size: max(13px, calc(var(--s) * 0.0098)); cursor: pointer; white-space: nowrap; }
+.lpd-btn:hover { background: #1f97e8; }
+.lpd-chip { display: inline-flex; align-items: center; gap: calc(var(--s) * 0.006); background: #111214; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: calc(var(--s) * 0.009); height: calc(var(--s) * 0.041); min-height: 38px; padding: 0 max(14px, calc(var(--s) * 0.016));
+  font: inherit; font-weight: 500; font-size: max(13px, calc(var(--s) * 0.0098)); cursor: pointer; }
+.lpd-btn svg, .lpd-chip svg, .lpd-login svg { width: 1.1em; height: 1.1em; }
+.lpd-btn:focus-visible, .lpd-chip:focus-visible, .lpd-login:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.lpd-hero { left: 3.8%; top: 30.2%; z-index: 1; }
+.lpd-hero h1 { font-weight: 400; font-size: calc(var(--s) * 0.0485); line-height: 0.9; letter-spacing: -0.02em; margin: 0; color: #fff; }
+.lpd-hero-actions { display: flex; gap: calc(var(--s) * 0.006); margin-top: calc(var(--s) * 0.022); }
+.lp-about p:not(.lp-eyebrow) { max-width: 760px; color: var(--lp-muted); line-height: 1.7; font-size: 16px; margin: 0; }
+.lp-about a { color: var(--blue); }
+
 /* ---- Sections below the first screen ---- */
 .lp-section { padding: 90px 5vw 10px; max-width: 1140px; margin: 0 auto; }
 .lp-section h2, .lp-cta h2 { font-weight: 400; font-size: clamp(28px, 3.4vw, 44px); letter-spacing: -0.02em; margin: 0 0 32px; }
@@ -716,6 +744,14 @@ table.clickable tbody tr:hover { background: #f8fafc; }
   .lp-card { width: 86vw; height: 54vw; padding: 20px; border-radius: 18px; --s: 640px; }
   .lp-card.main { left: 7vw; top: 20px; }
   .lp-card.side { display: none; }
+  .lpd-hero { padding: 36px 6vw 0; }
+  .lpd-hero h1 { font-size: 40px; }
+  .lpd-hero-actions { margin-top: 24px; }
+  .lpd .lp-stage { display: flex; flex-direction: column; }
+  .lpd .lp-nav { order: 1; }
+  .lpd-hero { order: 2; }
+  .lpd-laptop { order: 3; position: relative !important; left: -8vw; top: 0; width: 125vw; max-width: none; margin-top: 28px; display: block; }
+  .lpd-glow { left: -50%; top: 30%; width: 150%; height: 80%; }
   .lp-first::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70px; background: linear-gradient(transparent, var(--lp-bg)); z-index: 3; }
   .lp-steps, .lp-features, .lp-security { grid-template-columns: 1fr; }
 }
