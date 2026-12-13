@@ -5,6 +5,7 @@ const { requireAuth, requireAdmin } = require("../middleware/auth");
 const monnify = require("../adapters/monnify");
 const { handleMonnifyWebhook } = require("../services/webhookService");
 const kyc = require("../services/kycService");
+const roles = require("../services/adminRoleService");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);   // EVERY admin door: logged in AND an admin
@@ -100,6 +101,50 @@ router.post("/kyc-reviews/:userId", async (req, res, next) => {
   } catch (err) {
     if (err instanceof kyc.KycError) return res.status(err.status).json({ errors: [err.message] });
     next(err);
+  }
+});
+
+// ======================= Admins: who has admin access =======================
+
+// GET /api/admin/admins: everyone with admin access
+router.get("/admins", async (req, res) => {
+  const rows = (await pool.query(
+    "SELECT id, first_name, last_name, email, created_at FROM profiles WHERE role = 'admin' ORDER BY created_at"
+  )).rows;
+  res.json(rows.map((a) => ({ id: a.id, name: `${a.first_name} ${a.last_name}`.trim(), email: a.email, isYou: a.id === req.user.id })));
+});
+
+// GET /api/admin/admins/lookup?email=: find one user by their exact email, to make them an admin
+router.get("/admins/lookup", async (req, res) => {
+  const email = z.string().trim().email().safeParse(req.query.email ?? "");
+  if (!email.success) return res.status(400).json({ errors: ["Enter the person's full email address."] });
+  const p = (await pool.query(
+    "SELECT id, first_name, last_name, email, role, kyc_status, created_at FROM profiles WHERE lower(email) = lower($1)", [email.data]
+  )).rows[0];
+  if (!p) return res.status(404).json({ errors: ["No PaySplit user has that email. They need to sign up first."] });
+  res.json({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), email: p.email, role: p.role, kycStatus: p.kyc_status, createdAt: p.created_at });
+});
+
+// POST /api/admin/admins { email }: make that user an admin (they're notified straight away)
+router.post("/admins", async (req, res) => {
+  const parsed = z.object({ email: z.string().trim().email("Enter the person's email") }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ errors: listErrors(parsed.error) });
+  try {
+    res.status(201).json(await roles.grantAdmin(req.user, parsed.data.email));
+  } catch (err) {
+    if (err instanceof roles.RoleError) return res.status(err.status).json({ errors: [err.message] });
+    throw err;
+  }
+});
+
+// DELETE /api/admin/admins/:id: remove someone's admin access (not your own, never the last admin)
+router.delete("/admins/:id", async (req, res) => {
+  if (!z.string().uuid().safeParse(req.params.id).success) return res.status(404).json({ errors: ["That person isn't an admin."] });
+  try {
+    res.json(await roles.revokeAdmin(req.user, req.params.id));
+  } catch (err) {
+    if (err instanceof roles.RoleError) return res.status(err.status).json({ errors: [err.message] });
+    throw err;
   }
 });
 

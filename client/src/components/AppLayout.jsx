@@ -11,7 +11,7 @@ import { BellIcon, SearchIcon } from "./Icons";
 
 // The frame around every logged-in page (Figma top bar): logo, tabs, search, bell, photo + name
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, reloadUser } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [panel, setPanel] = useState(null);   // "profile" | "signout" | "notifications" | null
@@ -19,6 +19,19 @@ export default function AppLayout() {
   const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
   // In-app alerts can be turned off in Profile & Settings: then there's no red count (the list is still there)
   const unread = user.notifyInApp === false ? 0 : notifications.data?.unreadCount || 0;
+
+  // Check for new notifications every 30 seconds, so news (like being made an admin) shows up quickly
+  const { reload: reloadNotifications } = notifications;
+  useEffect(() => {
+    const timer = setInterval(reloadNotifications, 30000);
+    return () => clearInterval(timer);
+  }, [reloadNotifications]);
+
+  // A new "admin access" notification means my role changed: reload me, so the Admin tab appears (or goes)
+  const roleChanged = (notifications.data?.items || []).some((n) => !n.read && n.type.startsWith("role."));
+  useEffect(() => {
+    if (roleChanged) reloadUser();
+  }, [roleChanged, reloadUser]);
 
   // Other screens can open a panel with openPanel(...) from panels.js
   useEffect(() => {

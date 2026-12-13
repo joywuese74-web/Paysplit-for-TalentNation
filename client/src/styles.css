@@ -767,3 +767,10 @@ table.clickable tbody tr:hover { background: #f8fafc; }
 .admin-shell { grid-template-columns: 240px minmax(0, 1fr); }
 @media (max-width: 900px) { .admin-shell { grid-template-columns: minmax(0, 1fr); } }
 .table-wrap { position: relative; }   /* keeps hidden screen-reader labels inside the scrolling table */
+
+/* Admins page */
+.narrow-wide { max-width: 860px; }
+.found-user { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+.found-info { display: grid; flex: 1; min-width: 160px; }
+.found-info small { font-size: 12px; }
+.btn-primary.danger-fill { background: var(--danger); }
