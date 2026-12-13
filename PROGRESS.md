@@ -16,7 +16,7 @@
 - Profile photos (resized in the browser, stored as a small data URL, audit-logged)
 
 ## Done (frontend)
-- Figma landing page (two designs that swap every 30 s, light/dark), sign-up/verify/login/forgot pop-ups, welcome and onboarding
+- Figma landing page (two designs that swap every 15 s, light/dark), sign-up/verify/login/forgot pop-ups, welcome and onboarding
 - Dashboard (summary, Run Now banner, cash flow, partition, activity, wallets), My Wallet, Split Rules (next dates, history), Transactions (filters, drawer, receipts, CSV/PDF), Verification, Profile & Settings
 - Admin area with its own sign-in; every page fits a 390 px phone
 

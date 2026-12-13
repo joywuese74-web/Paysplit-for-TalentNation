@@ -29,7 +29,7 @@ Everything runs in **sandbox (test) mode**: no real money moves. These are test 
 | User | `joywuese74+test3@gmail.com` | `Test12345` | Home page → **Login** |
 
 **A 5-minute walkthrough**
-1. **Landing page.** The two Figma designs (cards and laptop) take turns every 30 seconds; the dots switch them by hand and the ☀️/🌙 button switches light and dark.
+1. **Landing page.** The two Figma designs (cards and laptop) take turns every 15 seconds; the dots switch them by hand and the ☀️/🌙 button switches light and dark.
 2. **As the user:** the dashboard shows the salary account, salary received, money split, wallets and recent activity. Open **Split Rules** (rules, the next expected salary and split, Run Now, history), **My Wallet** (wallets and beneficiaries) and **Transactions** (filters, details, receipts, CSV/PDF).
 3. **As an admin** (`/admin/login`): **Manage Users → Pay salary** to the user. The pop-up shows their active rules and the expected split before you confirm. The payment goes through the same code as a real Monnify payment, so the user's rules run straight away.
 4. **Salary Payments** shows every payment, and the **Admin pay-in runs** tab shows who sent each test, to whom, and the result.
@@ -43,7 +43,7 @@ To see onboarding, **create a new account**: email code → profile → identity
 ## What's built
 
 **Landing page and design**
-- Built from the Figma file: two first-screen designs that swap every 30 seconds, light and dark themes (the visitor's choice is remembered), and About, Blog and Contact sections.
+- Built from the Figma file: two first-screen designs that swap every 15 seconds, light and dark themes (the visitor's choice is remembered), and About, Blog and Contact sections.
 - Every page works on phones (390 px wide); transaction tables become a compact list on small screens.
 
 **Onboarding and security** (FR-01 to FR-06, FR-26)

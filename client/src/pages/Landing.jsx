@@ -10,7 +10,7 @@ import ForgotPasswordModal from "../components/ForgotPasswordModal";
 import WelcomeModal from "../components/WelcomeModal";
 
 const PENDING_KEY = "paysplit_pending_email";
-const SWAP_EVERY_SECONDS = 30;   // the top design swaps every 30 seconds
+const SWAP_EVERY_SECONDS = 15;   // the top design swaps every 15 seconds
 const THEME_KEY = "paysplit_landing_theme";
 
 function Arrow() {
@@ -213,7 +213,7 @@ export default function Landing() {
   const getStarted = () => (user ? navigate("/dashboard") : open("signup"));
   const firstProps = { user, theme, toggleTheme, getStarted, openLogin: () => open("login") };
 
-  // The two top designs take turns every 30 seconds: the new one slides in from the right and
+  // The two top designs take turns every 15 seconds: the new one slides in from the right and
   // pushes the old one out to the left. We count only the seconds the page is actually on screen:
   // the count waits while a pop-up (sign up, login…) is open or the tab is in the background.
   const [design, setDesign] = useState("cards");
@@ -236,7 +236,7 @@ export default function Landing() {
 
   return (
     <div className="lp" data-theme={theme}>
-      {/* FIRST SCREEN: the two Figma designs on the two designs take turns, sliding in from the right every 30 seconds.
+      {/* FIRST SCREEN: the two Figma designs on the two designs take turns, sliding in from the right every 15 seconds.
           The theme (light/dark) is the visitor's choice and colours both sides. */}
       <div className={`lp-flip show-${design}${moved ? " moved" : ""}`}>
         <div className="lp-flip-inner">
