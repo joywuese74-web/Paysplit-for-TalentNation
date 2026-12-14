@@ -10,9 +10,11 @@ Built for the **Talent Nation Build Practical (Full Stack)** by **Ayande Wuese J
 |---|---|
 | **Live app** | https://paysplit-for-talent-nation.vercel.app |
 | **Admin sign-in** | https://paysplit-for-talent-nation.vercel.app/admin/login |
+|**  Paysplit demo link** | https://drive.google.com/file/d/1JhMOIQQNWr2W3rryGIDsGNP_FIkCIYMD/view?usp=drive_link |
 | **Live API** | https://paysplit-for-talentnation.onrender.com ([health check](https://paysplit-for-talentnation.onrender.com/health)) |
 | **Repository** | https://github.com/joywuese74-web/Paysplit-for-TalentNation |
 | **Work history** | [Closed issues](https://github.com/joywuese74-web/Paysplit-for-TalentNation/issues?q=is%3Aissue+is%3Aclosed): one issue per piece of work, each closed by the commit that did it |
+
 
 > The API runs on Render's free plan, which sleeps after 15 minutes without visitors. The **first** request after a quiet period can take 30 to 50 seconds; after that it's fast.
 
